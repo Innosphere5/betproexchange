@@ -262,37 +262,51 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
   };
 
   const [fetchedMatch, setFetchedMatch] = useState(null);
+  const lastSocketOddsAtRef = useRef(0);
+  const lastSocketScoreAtRef = useRef(0);
 
   useEffect(() => {
     if (!matchId) return;
     let isMounted = true;
     const loadMatch = async () => {
+      const requestStartedAt = Date.now();
       try {
         const res = await fetch(`${getApiUrl()}/api/matches/${matchId}`);
         if (res.ok && isMounted) {
           const data = await res.json();
-          setFetchedMatch(prev => ({
-            ...(prev || {}),
-            ...data,
-            backOddsA: prev?.backOddsA ?? data.backOddsA,
-            layOddsA: prev?.layOddsA ?? data.layOddsA,
-            backOddsB: prev?.backOddsB ?? data.backOddsB,
-            layOddsB: prev?.layOddsB ?? data.layOddsB,
-            backOddsDraw: prev?.backOddsDraw ?? data.backOddsDraw,
-            layOddsDraw: prev?.layOddsDraw ?? data.layOddsDraw,
-            bookmakerBackA: prev?.bookmakerBackA ?? data.bookmakerBackA,
-            bookmakerLayA: prev?.bookmakerLayA ?? data.bookmakerLayA,
-            bookmakerBackB: prev?.bookmakerBackB ?? data.bookmakerBackB,
-            bookmakerLayB: prev?.bookmakerLayB ?? data.bookmakerLayB,
-            bookmakerBackDraw: prev?.bookmakerBackDraw ?? data.bookmakerBackDraw,
-            bookmakerLayDraw: prev?.bookmakerLayDraw ?? data.bookmakerLayDraw,
-            score: { ...(prev?.score || {}), ...(data.score || {}) }
-          }));
+          setFetchedMatch(prev => {
+            const socketOddsNewer = prev && lastSocketOddsAtRef.current > requestStartedAt;
+            const socketScoreNewer = prev && lastSocketScoreAtRef.current > requestStartedAt;
+            return {
+              ...(prev || {}),
+              ...data,
+              backOddsA: socketOddsNewer ? (prev?.backOddsA ?? data.backOddsA) : (data.backOddsA ?? prev?.backOddsA),
+              layOddsA: socketOddsNewer ? (prev?.layOddsA ?? data.layOddsA) : (data.layOddsA ?? prev?.layOddsA),
+              backOddsB: socketOddsNewer ? (prev?.backOddsB ?? data.backOddsB) : (data.backOddsB ?? prev?.backOddsB),
+              layOddsB: socketOddsNewer ? (prev?.layOddsB ?? data.layOddsB) : (data.layOddsB ?? prev?.layOddsB),
+              backOddsDraw: socketOddsNewer ? (prev?.backOddsDraw ?? data.backOddsDraw) : (data.backOddsDraw ?? prev?.backOddsDraw),
+              layOddsDraw: socketOddsNewer ? (prev?.layOddsDraw ?? data.layOddsDraw) : (data.layOddsDraw ?? prev?.layOddsDraw),
+              depthBackA: socketOddsNewer ? (prev?.depthBackA ?? data.depthBackA) : (data.depthBackA ?? prev?.depthBackA),
+              depthLayA: socketOddsNewer ? (prev?.depthLayA ?? data.depthLayA) : (data.depthLayA ?? prev?.depthLayA),
+              depthBackB: socketOddsNewer ? (prev?.depthBackB ?? data.depthBackB) : (data.depthBackB ?? prev?.depthBackB),
+              depthLayB: socketOddsNewer ? (prev?.depthLayB ?? data.depthLayB) : (data.depthLayB ?? prev?.depthLayB),
+              matchOddsDepth: socketOddsNewer ? (prev?.matchOddsDepth ?? data.matchOddsDepth) : (data.matchOddsDepth ?? prev?.matchOddsDepth),
+              bookmakerBackA: socketOddsNewer ? (prev?.bookmakerBackA ?? data.bookmakerBackA) : (data.bookmakerBackA ?? prev?.bookmakerBackA),
+              bookmakerLayA: socketOddsNewer ? (prev?.bookmakerLayA ?? data.bookmakerLayA) : (data.bookmakerLayA ?? prev?.bookmakerLayA),
+              bookmakerBackB: socketOddsNewer ? (prev?.bookmakerBackB ?? data.bookmakerBackB) : (data.bookmakerBackB ?? prev?.bookmakerBackB),
+              bookmakerLayB: socketOddsNewer ? (prev?.bookmakerLayB ?? data.bookmakerLayB) : (data.bookmakerLayB ?? prev?.bookmakerLayB),
+              bookmakerBackDraw: socketOddsNewer ? (prev?.bookmakerBackDraw ?? data.bookmakerBackDraw) : (data.bookmakerBackDraw ?? prev?.bookmakerBackDraw),
+              bookmakerLayDraw: socketOddsNewer ? (prev?.bookmakerLayDraw ?? data.bookmakerLayDraw) : (data.bookmakerLayDraw ?? prev?.bookmakerLayDraw),
+              score: socketScoreNewer
+                ? { ...(data.score || {}), ...(prev?.score || {}) }
+                : { ...(prev?.score || {}), ...(data.score || {}) },
+            };
+          });
         }
       } catch (err) { }
     };
     loadMatch();
-    const interval = setInterval(loadMatch, 5000);
+    const interval = setInterval(loadMatch, 3000);
     return () => {
       isMounted = false;
       clearInterval(interval);
@@ -363,6 +377,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
     const handleLiveScore = (data) => {
       if (isSameMatch(data.matchId, matchId)) {
+        lastSocketScoreAtRef.current = Date.now();
         setFetchedMatch(prev => ({
           ...(prev || {}),
           status: data.status || prev?.status || 'live',
@@ -459,6 +474,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     const handleMarketOddsUpdate = (data) => {
       const incomingId = data.matchId ?? data.matchIdNum;
       if (isSameMatch(incomingId, matchId)) {
+        lastSocketOddsAtRef.current = Date.now();
         if (data.marketStatus && !data.runners) {
           setFetchedMatch(prev => ({
             ...(prev || {}),
