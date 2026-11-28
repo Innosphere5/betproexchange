@@ -329,6 +329,17 @@ export default function MatchDetailAdminView({
       }
     };
 
+    // 8b. Betfair Fancy Market Update
+    const handleBetfairFancyUpdate = (data) => {
+      const incomingId = String(data.matchId ?? "");
+      if (String(matchId) === incomingId) {
+        setMatchData((prev) => ({
+          ...(prev || {}),
+          betfairFancyMarkets: data.betfairFancyMarkets ?? prev?.betfairFancyMarkets
+        }));
+      }
+    };
+
     // 9. Match Record Update
     const handleMatchUpdate = (data) => {
       if (String(data.matchId) === String(matchId)) {
@@ -395,6 +406,7 @@ export default function MatchDetailAdminView({
     socket.on("figure_market_update", handleFigureUpdate);
     socket.on("even_odd_market_update", handleEvenOddUpdate);
     socket.on("tied_match_market_update", handleTiedMatchUpdate);
+    socket.on("betfair_fancy_market_update", handleBetfairFancyUpdate);
     socket.on("live_score_update", handleScoreUpdate);
     socket.on("match_updated", handleMatchUpdate);
     socket.on("bet_placed", () => fetchAllData(true));
@@ -412,6 +424,7 @@ export default function MatchDetailAdminView({
       socket.off("figure_market_update", handleFigureUpdate);
       socket.off("even_odd_market_update", handleEvenOddUpdate);
       socket.off("tied_match_market_update", handleTiedMatchUpdate);
+      socket.off("betfair_fancy_market_update", handleBetfairFancyUpdate);
       socket.off("live_score_update", handleScoreUpdate);
       socket.off("match_updated", handleMatchUpdate);
       socket.disconnect();
@@ -1052,12 +1065,13 @@ export default function MatchDetailAdminView({
     "ALL",
     "Match Odds",
     "Bookmaker",
+    "BetFair-Fancy",
     ...(isTossVisible ? ["Toss"] : []),
-    "Score Card",
-    "Figure",
     "Fancy",
+    "Figure",
     "Even-Odd",
-    "Others"
+    "Others",
+    "Score Card"
   ];
 
   useEffect(() => {
@@ -1121,6 +1135,7 @@ export default function MatchDetailAdminView({
 
   const isTestMatch = isTestMatchFormat(matchData);
   const tiedMatchMarket = !isTestMatch ? (matchData?.tiedMatchMarket || getDefaultTiedMatchMarket()) : null;
+  const betfairFancyMarkets = Array.isArray(matchData?.betfairFancyMarkets) ? matchData.betfairFancyMarkets : [];
 
   const isShowAll = selectedMarketType === "ALL";
 
@@ -1148,10 +1163,6 @@ export default function MatchDetailAdminView({
 
               <span className="text-gray-300 font-mono text-[11px] sm:text-xs">
                 • B: <span className="font-bold text-white">{displayBalance}</span>
-              </span>
-
-              <span className="font-mono text-[11px] sm:text-xs text-gray-300">
-                Exp: <span className="font-bold text-red-400">{displayExposure}</span>
               </span>
             </div>
           </div>
@@ -1868,6 +1879,79 @@ export default function MatchDetailAdminView({
               </div>
             </div>
           )}
+
+          {/* ══════════ SECTION 4: BETFAIR FANCY MARKETS ══════════ */}
+          {(selectedMarketType === "BetFair-Fancy" || (isShowAll && betfairFancyMarkets.length > 0)) && (() => {
+            const hasOpenBfFancy = betfairFancyMarkets.some(f => f.status === 'OPEN');
+            return (
+              <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden mb-2">
+                <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-2.5 sm:px-3 gap-2">
+                  <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                    <div className={`w-4 h-4 sm:w-5 sm:h-5 ${hasOpenBfFancy ? 'bg-[#00c766] animate-pulse' : 'bg-gray-400'} rounded-full flex items-center justify-center shrink-0 shadow-sm`}>
+                      <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
+                    </div>
+                    <span className="text-[11px] sm:text-[13px] font-black uppercase tracking-wider flex items-center gap-1 truncate">
+                      BETFAIR FANCY <span className="text-white/80 font-bold ml-0.5 text-[10px] sm:text-[11px]">(MaxBet: 2M)</span>
+                      <Info size={13} className="text-white/70 ml-0.5 inline cursor-pointer shrink-0" />
+                    </span>
+                  </div>
+                  <div className="flex items-center shrink-0 text-[11px] font-black tracking-widest uppercase">
+                    <div className="w-16 sm:w-[168px] text-center bg-[#1c3246] text-white py-1 border-r border-white/20">BACK</div>
+                    <div className="w-16 sm:w-[168px] text-center bg-[#1c3246] text-white py-1">LAY</div>
+                  </div>
+                </div>
+                {betfairFancyMarkets.length === 0 ? (
+                  <div className="py-4 px-3 text-center text-xs font-bold text-gray-500">
+                    No Betfair Fancy line markets currently active.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-gray-100">
+                    {betfairFancyMarkets.map((bf, bfIdx) => {
+                      const isSuspended = bf.status === 'SUSPENDED';
+                      const backOdds = bf.backOdds || [];
+                      const layOdds = bf.layOdds || [];
+                      return (
+                        <div key={bfIdx} className="relative flex items-stretch justify-between hover:bg-gray-50 transition-colors">
+                          <div className="flex flex-col justify-center flex-1 min-w-[90px] px-3 py-2 pr-2">
+                            <span className="font-bold text-[#1c3246] text-[13px] leading-tight">{bf.name}</span>
+                            {renderFancyExposure(bf.name)}
+                          </div>
+                          {isSuspended ? (
+                            <div className="flex shrink-0 w-32 sm:w-[336px] items-center justify-center py-2 bg-gray-50">
+                              <span className="text-[#dc2626] font-black text-[12px] tracking-wider">SUSPENDED</span>
+                            </div>
+                          ) : (
+                            <div className="flex shrink-0">
+                              {Array.from({ length: 3 }).map((_, slotIdx) => {
+                                const odd = backOdds[2 - slotIdx];
+                                const isMain = slotIdx === 2;
+                                const mobileVis = isMain ? 'w-16 sm:w-14 flex' : 'hidden sm:flex sm:w-14';
+                                return (
+                                  <div key={`adm-bf-b-${slotIdx}`} className={`${mobileVis} flex-col items-center justify-center py-1.5 border-r border-white/40 ${odd ? (isMain ? 'bg-[#bbd9f9] sm:bg-[#72bbef]' : 'bg-[#bbd9f9]') : 'bg-[#bbd9f9]/25'}`}>
+                                    {odd && <><span className="text-[14px] font-black leading-none text-[#1c3246]">{odd.price}</span><span className="text-[9px] font-bold mt-1 text-gray-600">{odd.volume || '100'}</span></>}
+                                  </div>
+                                );
+                              })}
+                              {Array.from({ length: 3 }).map((_, slotIdx) => {
+                                const odd = layOdds[slotIdx];
+                                const isMain = slotIdx === 0;
+                                const mobileVis = isMain ? 'w-16 sm:w-14 flex' : 'hidden sm:flex sm:w-14';
+                                return (
+                                  <div key={`adm-bf-l-${slotIdx}`} className={`${mobileVis} flex-col items-center justify-center py-1.5 border-r border-white/40 last:border-r-0 ${odd ? (isMain ? 'bg-[#f8c9d4] sm:bg-[#f8a9b8]' : 'bg-[#f8c9d4]') : 'bg-[#f8c9d4]/25'}`}>
+                                    {odd && <><span className="text-[14px] font-black leading-none text-[#1c3246]">{odd.price}</span><span className="text-[9px] font-bold mt-1 text-gray-600">{odd.volume || '100'}</span></>}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* ══════════ SECTION 5: FIGURE MARKET (0-9 Digits Grid) ══════════ */}
           {(isShowAll || selectedMarketType === "Figure") && (

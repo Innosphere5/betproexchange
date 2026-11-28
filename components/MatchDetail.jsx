@@ -352,6 +352,15 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       }
     };
 
+    const handleBetfairFancyUpdate = (data) => {
+      if (isSameMatch(data.matchId, matchId)) {
+        setFetchedMatch(prev => ({
+          ...(prev || {}),
+          betfairFancyMarkets: data.betfairFancyMarkets
+        }));
+      }
+    };
+
     const handleLiveScore = (data) => {
       if (isSameMatch(data.matchId, matchId)) {
         setFetchedMatch(prev => ({
@@ -482,6 +491,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
           depthLayB: runnerB?.depthLay || prev?.depthLayB,
           depthBackDraw: runnerDraw?.depthBack || prev?.depthBackDraw,
           depthLayDraw: runnerDraw?.depthLay || prev?.depthLayDraw,
+          matchOddsDepth: data.matchOddsDepth || prev?.matchOddsDepth,
           bookmakerBackA: bmRunnerA?.back !== undefined ? bmRunnerA.back : prev?.bookmakerBackA,
           bookmakerLayA: bmRunnerA?.lay !== undefined ? bmRunnerA.lay : prev?.bookmakerLayA,
           bookmakerBackB: bmRunnerB?.back !== undefined ? bmRunnerB.back : prev?.bookmakerBackB,
@@ -505,6 +515,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
     socket.on('market_odds_update', handleMarketOddsUpdate);
     socket.on('fancy_market_update', handleFancyUpdate);
+    socket.on('betfair_fancy_market_update', handleBetfairFancyUpdate);
     socket.on('figure_market_update', handleFigureUpdate);
     socket.on('even_odd_market_update', handleEvenOddUpdate);
     socket.on('tied_match_market_update', handleTiedMatchUpdate);
@@ -521,6 +532,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       }
       socket.off('market_odds_update', handleMarketOddsUpdate);
       socket.off('fancy_market_update', handleFancyUpdate);
+      socket.off('betfair_fancy_market_update', handleBetfairFancyUpdate);
       socket.off('figure_market_update', handleFigureUpdate);
       socket.off('even_odd_market_update', handleEvenOddUpdate);
       socket.off('tied_match_market_update', handleTiedMatchUpdate);
@@ -541,6 +553,8 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     ...(rawMatch || {}),
     ...(fetchedMatch || {}),
     fancyMarkets: fetchedMatch?.fancyMarkets ?? rawMatch?.fancyMarkets ?? [],
+    betfairFancyMarkets: fetchedMatch?.betfairFancyMarkets ?? rawMatch?.betfairFancyMarkets ?? [],
+    matchOddsDepth: fetchedMatch?.matchOddsDepth ?? rawMatch?.matchOddsDepth ?? null,
     figureMarkets: fetchedMatch?.figureMarkets ?? rawMatch?.figureMarkets ?? [],
     evenOddMarkets: fetchedMatch?.evenOddMarkets ?? rawMatch?.evenOddMarkets ?? [],
     tiedMatchMarket: fetchedMatch?.tiedMatchMarket ?? rawMatch?.tiedMatchMarket ?? null,
@@ -720,12 +734,13 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
   const availableTabs = [
     'ALL',
     'Bookmaker',
+    'BetFair-Fancy',
     ...(isTossVisible ? ['Toss'] : []),
-    'Score Card',
-    'Figure',
     'Fancy-2',
+    'Figure',
     'Even-Odd',
-    'Others'
+    'Others',
+    'Score Card'
   ];
 
   useEffect(() => {
@@ -870,6 +885,17 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
   const isTestMatch = isTestMatchFormat(actualMatch);
   const tiedMatchData = !isTestMatch ? (actualMatch.tiedMatchMarket || getDefaultTiedMatchMarket()) : null;
+  const betfairFancyMarkets = Array.isArray(actualMatch.betfairFancyMarkets) ? actualMatch.betfairFancyMarkets : [];
+
+  const buildRunnerDepth = (depthArr, fallbackPrice, fallbackVol) => {
+    if (showOdds && Array.isArray(depthArr) && depthArr.length > 0) {
+      return depthArr.slice(0, 3);
+    }
+    if (showOdds && fallbackPrice && fallbackPrice !== '-') {
+      return [{ price: fallbackPrice, volume: fallbackVol || "0" }];
+    }
+    return [];
+  };
 
   const runners = [
     {
@@ -878,6 +904,8 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       backVol: showOdds ? (actualMatch.depthBackA || "0") : "0",
       lay: showOdds ? (actualMatch.layOddsA || "-") : "-",
       layVol: showOdds ? (actualMatch.depthLayA || "0") : "0",
+      backOdds: buildRunnerDepth(actualMatch.matchOddsDepth?.teamABack, actualMatch.backOddsA, actualMatch.depthBackA),
+      layOdds: buildRunnerDepth(actualMatch.matchOddsDepth?.teamALay, actualMatch.layOddsA, actualMatch.depthLayA),
       flash: { back: flash.backA, lay: flash.layA }
     },
     {
@@ -886,6 +914,8 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       backVol: showOdds ? (actualMatch.depthBackB || "0") : "0",
       lay: showOdds ? (actualMatch.layOddsB || "-") : "-",
       layVol: showOdds ? (actualMatch.depthLayB || "0") : "0",
+      backOdds: buildRunnerDepth(actualMatch.matchOddsDepth?.teamBBack, actualMatch.backOddsB, actualMatch.depthBackB),
+      layOdds: buildRunnerDepth(actualMatch.matchOddsDepth?.teamBLay, actualMatch.layOddsB, actualMatch.depthLayB),
       flash: { back: flash.backB, lay: flash.layB }
     }
   ];
@@ -902,6 +932,8 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       backVol: showOdds ? (actualMatch.depthBackDraw || "100") : "0",
       lay: showOdds ? (derivedDrawLay || "-") : "-",
       layVol: showOdds ? (actualMatch.depthLayDraw || "100") : "0",
+      backOdds: buildRunnerDepth(actualMatch.matchOddsDepth?.drawBack, derivedDrawBack, actualMatch.depthBackDraw || "100"),
+      layOdds: buildRunnerDepth(actualMatch.matchOddsDepth?.drawLay, derivedDrawLay, actualMatch.depthLayDraw || "100"),
       flash: { back: flash.backDraw, lay: flash.layDraw }
     });
   }
@@ -1138,33 +1170,33 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
         <div className="order-2 flex flex-col px-2 mb-2">
           <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden">
             {/* Market Header Tab */}
-            <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-3">
-              <div className="flex items-center gap-2.5">
-                <div className={`w-5 h-5 ${isCompleted ? 'bg-purple-600' : 'bg-[#00c766] animate-pulse'} rounded-full flex items-center justify-center shrink-0 shadow-sm`}>
+            <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-2.5 sm:px-3 gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                <div className={`w-4 h-4 sm:w-5 sm:h-5 ${isCompleted ? 'bg-purple-600' : 'bg-[#00c766] animate-pulse'} rounded-full flex items-center justify-center shrink-0 shadow-sm`}>
                   <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
                 </div>
-                <span className="text-[13px] font-black uppercase tracking-wider flex items-center gap-1.5">
+                <span className="text-[11px] sm:text-[13px] font-black uppercase tracking-wider flex items-center gap-1 truncate">
                   {isCompleted ? (
-                    <span className="flex items-center gap-1.5 text-white">
-                      <span>{matchName} - Match Odds</span>
+                    <span className="flex items-center gap-1.5 text-white truncate">
+                      <span className="truncate">{matchName} - Match Odds</span>
                       <span className="text-pink-300 font-extrabold">SUSPENDED</span>
-                      <Lock size={13} className="text-white inline" />
+                      <Lock size={13} className="text-white inline shrink-0" />
                     </span>
                   ) : (
                     <>
-                      MATCH ODDS <span className="text-white/80 font-bold ml-1 text-[11px]">(MaxBet: 5M)</span>
-                      <Info size={14} className="text-white/70 ml-1 inline cursor-pointer" />
+                      MATCH ODDS <span className="text-white/80 font-bold ml-0.5 text-[10px] sm:text-[11px]">(MaxBet: 5M)</span>
+                      <Info size={13} className="text-white/70 ml-0.5 inline cursor-pointer shrink-0" />
                     </>
                   )}
                 </span>
               </div>
               {!isCompleted ? (
-                <div className="flex items-center gap-6 text-[11px] font-black tracking-widest uppercase">
-                  <div className="w-14 text-center border-b-2 border-[#bbd9f9]">BACK</div>
-                  <div className="w-14 text-center border-b-2 border-[#f8c9d4]">LAY</div>
+                <div className="flex items-center shrink-0 text-[11px] font-black tracking-widest uppercase">
+                  <div className="w-16 sm:w-[168px] text-center bg-[#1c3246] text-white py-1 border-r border-white/20">BACK</div>
+                  <div className="w-16 sm:w-[168px] text-center bg-[#1c3246] text-white py-1">LAY</div>
                 </div>
               ) : (
-                <div className="text-[11px] font-black tracking-widest uppercase text-emerald-200">
+                <div className="text-[11px] font-black tracking-widest uppercase text-emerald-200 shrink-0">
                   CLOSED
                 </div>
               )}
@@ -1194,13 +1226,15 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
               )}
               {runners.map((runner, ridx) => {
                 const isWinner = isRunnerWinner(runner.name);
+                const backLadder = runner.backOdds || [];
+                const layLadder = runner.layOdds || [];
                 return (
                   <div
                     key={ridx}
                     className={`flex items-stretch border-b border-gray-100 last:border-0 transition-colors ${isWinner ? 'bg-[#bef264]' : 'bg-white hover:bg-gray-50'
                       }`}
                   >
-                    <div className={`flex-1 flex flex-col justify-center px-3 py-2.5 ${isWinner ? 'bg-[#bef264]' : ''}`}>
+                    <div className={`flex-1 flex flex-col justify-center px-3 py-2.5 min-w-[90px] ${isWinner ? 'bg-[#bef264]' : ''}`}>
                       <div className="font-bold text-[#1c3246] text-[13px] leading-tight flex items-center gap-1.5">
                         <span>{runner.name}</span>
                       </div>
@@ -1208,31 +1242,54 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                       {renderRunnerExposure(runner.name)}
                     </div>
                     {isCompleted ? (
-                      <div className="flex w-32 shrink-0">
-                        {/* Completed match: empty pastel boxes matching bpexch.org */}
-                        <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#dcecfd] border-r border-white/40">
-                        </div>
-                        <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#fbe2e8]">
-                        </div>
+                      <div className="flex w-32 sm:w-[336px] shrink-0">
+                        <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#dcecfd] border-r border-white/40"></div>
+                        <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#fbe2e8]"></div>
                       </div>
                     ) : (
-                      <div className="flex w-32 shrink-0">
-                        <button
-                          disabled={runner.back === '-' || (actualMatch.marketStatus === 'SUSPENDED' && !Number(runner.back))}
-                          onClick={() => onSelectOutcome(runner.name, runner.back, 'back', actualMatch.status === 'live', 'match_odds')}
-                          className={`flex-1 flex flex-col items-center justify-center py-2 active:scale-95 transition-all border-r border-white/40 disabled:opacity-50 disabled:pointer-events-none relative overflow-hidden ${runner.flash?.back ? 'bg-[#5d99d6]' : 'bg-[#bbd9f9] hover:bg-[#a5d3f8]'}`}
-                        >
-                          <span className={`text-[15px] font-black leading-none z-10 transition-colors ${runner.flash?.back ? 'text-white' : 'text-[#1c3246]'}`}>{runner.back}</span>
-                          <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${runner.flash?.back ? 'text-white/80' : 'text-gray-500'}`}>{runner.backVol}</span>
-                        </button>
-                        <button
-                          disabled={runner.lay === '-' || (actualMatch.marketStatus === 'SUSPENDED' && !Number(runner.lay))}
-                          onClick={() => onSelectOutcome(runner.name, runner.lay, 'lay', actualMatch.status === 'live', 'match_odds')}
-                          className={`flex-1 flex flex-col items-center justify-center py-2 active:scale-95 transition-all disabled:opacity-50 disabled:pointer-events-none relative overflow-hidden ${runner.flash?.lay ? 'bg-[#d65d7a]' : 'bg-[#f8c9d4] hover:bg-[#f9b6c6]'}`}
-                        >
-                          <span className={`text-[15px] font-black leading-none z-10 transition-colors ${runner.flash?.lay ? 'text-white' : 'text-[#1c3246]'}`}>{runner.lay}</span>
-                          <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${runner.flash?.lay ? 'text-white/80' : 'text-gray-500'}`}>{runner.layVol}</span>
-                        </button>
+                      <div className="flex shrink-0">
+                        {Array.from({ length: 3 }).map((_, slotIdx) => {
+                          const odd = backLadder[2 - slotIdx];
+                          const isMain = slotIdx === 2;
+                          const mobileVis = isMain ? 'w-16 sm:w-14 flex' : 'hidden sm:flex sm:w-14';
+                          if (!odd) {
+                            return (
+                              <div key={`mo-b-${slotIdx}`} className={`${mobileVis} border-r border-white/40 ${isMain ? 'bg-[#bbd9f9]/40' : 'bg-[#bbd9f9]/25'}`}></div>
+                            );
+                          }
+                          return (
+                            <button
+                              key={`mo-b-${slotIdx}`}
+                              disabled={actualMatch.marketStatus === 'SUSPENDED' && !Number(odd.price)}
+                              onClick={() => onSelectOutcome(runner.name, odd.price, 'back', actualMatch.status === 'live', 'match_odds')}
+                              className={`${mobileVis} flex-col items-center justify-center py-2 active:scale-95 transition-all border-r border-white/40 disabled:opacity-50 disabled:pointer-events-none relative overflow-hidden cursor-pointer ${isMain && runner.flash?.back ? 'bg-[#5d99d6]' : (isMain ? 'bg-[#bbd9f9] sm:bg-[#72bbef] hover:bg-[#5caae4]' : 'bg-[#bbd9f9] hover:bg-[#a5d3f8]')}`}
+                            >
+                              <span className={`text-[14px] font-black leading-none z-10 transition-colors ${isMain && runner.flash?.back ? 'text-white' : 'text-[#1c3246]'}`}>{odd.price}</span>
+                              <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${isMain && runner.flash?.back ? 'text-white/80' : 'text-gray-600'}`}>{odd.volume}</span>
+                            </button>
+                          );
+                        })}
+                        {Array.from({ length: 3 }).map((_, slotIdx) => {
+                          const odd = layLadder[slotIdx];
+                          const isMain = slotIdx === 0;
+                          const mobileVis = isMain ? 'w-16 sm:w-14 flex' : 'hidden sm:flex sm:w-14';
+                          if (!odd) {
+                            return (
+                              <div key={`mo-l-${slotIdx}`} className={`${mobileVis} border-r border-white/40 last:border-r-0 ${isMain ? 'bg-[#f8c9d4]/40' : 'bg-[#f8c9d4]/25'}`}></div>
+                            );
+                          }
+                          return (
+                            <button
+                              key={`mo-l-${slotIdx}`}
+                              disabled={actualMatch.marketStatus === 'SUSPENDED' && !Number(odd.price)}
+                              onClick={() => onSelectOutcome(runner.name, odd.price, 'lay', actualMatch.status === 'live', 'match_odds')}
+                              className={`${mobileVis} flex-col items-center justify-center py-2 active:scale-95 transition-all border-r border-white/40 last:border-r-0 disabled:opacity-50 disabled:pointer-events-none relative overflow-hidden cursor-pointer ${isMain && runner.flash?.lay ? 'bg-[#d65d7a]' : (isMain ? 'bg-[#f8c9d4] sm:bg-[#f8a9b8] hover:bg-[#f495a8]' : 'bg-[#f8c9d4] hover:bg-[#f9b6c6]')}`}
+                            >
+                              <span className={`text-[14px] font-black leading-none z-10 transition-colors ${isMain && runner.flash?.lay ? 'text-white' : 'text-[#1c3246]'}`}>{odd.price}</span>
+                              <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${isMain && runner.flash?.lay ? 'text-white/80' : 'text-gray-600'}`}>{odd.volume}</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -1255,33 +1312,37 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
         <div className="order-2 flex flex-col px-2 mb-2">
           <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden">
             {/* Header */}
-            <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-3">
-              <div className="flex items-center gap-2.5">
-                <div className={`w-5 h-5 ${isCompleted ? 'bg-purple-600' : 'bg-[#00c766] animate-pulse'} rounded-full flex items-center justify-center shrink-0 shadow-sm`}>
+            <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-2.5 sm:px-3 gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                <div className={`w-4 h-4 sm:w-5 sm:h-5 ${isCompleted ? 'bg-purple-600' : 'bg-[#00c766] animate-pulse'} rounded-full flex items-center justify-center shrink-0 shadow-sm`}>
                   <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
                 </div>
-                <span className="text-[13px] font-black uppercase tracking-wider flex items-center gap-1.5">
+                <span className="text-[11px] sm:text-[13px] font-black uppercase tracking-wider flex items-center gap-1 truncate">
                   {isCompleted ? (
-                    <span className="flex items-center gap-1.5 text-white">
-                      <span>{matchName} - Bookmaker</span>
+                    <span className="flex items-center gap-1.5 text-white truncate">
+                      <span className="truncate">{matchName} - Bookmaker</span>
                       <span className="text-pink-300 font-extrabold">SUSPENDED</span>
-                      <Lock size={13} className="text-white inline" />
+                      <Lock size={13} className="text-white inline shrink-0" />
                     </span>
                   ) : (
                     <>
-                      BOOKMAKER <span className="text-white/80 font-bold ml-1 text-[11px]">(MaxBet: 1M)</span>
-                      <Info size={14} className="text-white/70 ml-1 inline cursor-pointer" />
+                      BOOKMAKER <span className="text-white/80 font-bold ml-0.5 text-[10px] sm:text-[11px]">(MaxBet: 1M)</span>
+                      <Info size={13} className="text-white/70 ml-0.5 inline cursor-pointer shrink-0" />
                     </>
                   )}
                 </span>
               </div>
               {!isCompleted ? (
-                <div className="flex items-center gap-6 text-[11px] font-black tracking-widest uppercase">
-                  <div className="w-14 text-center border-b-2 border-[#bbd9f9]">BACK</div>
-                  <div className="w-14 text-center border-b-2 border-[#f8c9d4]">LAY</div>
+                <div className="flex items-center shrink-0 text-[11px] font-black tracking-widest uppercase">
+                  <div className="hidden sm:block w-14"></div>
+                  <div className="hidden sm:block w-14"></div>
+                  <div className="w-16 sm:w-14 text-center bg-[#1c3246] text-white py-1 border-r border-white/20">BACK</div>
+                  <div className="w-16 sm:w-14 text-center bg-[#1c3246] text-white py-1 sm:border-r sm:border-white/20">LAY</div>
+                  <div className="hidden sm:block w-14"></div>
+                  <div className="hidden sm:block w-14"></div>
                 </div>
               ) : (
-                <div className="text-[11px] font-black tracking-widest uppercase text-emerald-200">
+                <div className="text-[11px] font-black tracking-widest uppercase text-emerald-200 shrink-0">
                   CLOSED
                 </div>
               )}
@@ -1318,35 +1379,36 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                       {renderRunnerExposure(`${runner.name}_bm`)}
                     </div>
                     {isCompleted ? (
-                      <div className="flex w-32 shrink-0">
-                        {/* Completed match: empty pastel boxes matching bpexch.org */}
-                        <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#dcecfd] border-r border-white/40">
-                        </div>
-                        <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#fbe2e8]">
-                        </div>
+                      <div className="flex w-32 sm:w-[336px] shrink-0">
+                        <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#dcecfd] border-r border-white/40"></div>
+                        <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#fbe2e8]"></div>
                       </div>
                     ) : isRunnerSuspended ? (
-                      <div className="flex w-32 shrink-0 items-center justify-center bg-gray-100 border border-gray-200">
+                      <div className="flex w-32 sm:w-[336px] shrink-0 items-center justify-center bg-gray-100 border border-gray-200">
                         <span className="text-[#dc2626] font-black text-[11px] tracking-wider uppercase">SUSPENDED</span>
                       </div>
                     ) : (
-                      <div className="flex w-32 shrink-0">
+                      <div className="flex shrink-0">
+                        <div className="hidden sm:block w-14 border-r border-white/40 bg-[#bbd9f9]/25"></div>
+                        <div className="hidden sm:block w-14 border-r border-white/40 bg-[#bbd9f9]/25"></div>
                         <button
                           disabled={runner.back === '-'}
                           onClick={() => onSelectOutcome(runner.name, runner.back, 'back', actualMatch.status === 'live', 'bookmaker')}
-                          className={`flex-1 flex flex-col items-center justify-center py-2 active:scale-95 transition-all border-r border-white/40 disabled:opacity-50 disabled:pointer-events-none relative overflow-hidden ${runner.flash?.back ? 'bg-[#5d99d6]' : 'bg-[#bbd9f9] hover:bg-[#a5d3f8]'}`}
+                          className={`w-16 sm:w-14 flex flex-col items-center justify-center py-2 active:scale-95 transition-all border-r border-white/40 disabled:opacity-50 disabled:pointer-events-none relative overflow-hidden cursor-pointer ${runner.flash?.back ? 'bg-[#5d99d6]' : 'bg-[#bbd9f9] sm:bg-[#72bbef] hover:bg-[#5caae4]'}`}
                         >
-                          <span className={`text-[15px] font-black leading-none z-10 transition-colors ${runner.flash?.back ? 'text-white' : 'text-[#1c3246]'}`}>{runner.back}</span>
-                          <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${runner.flash?.back ? 'text-white/80' : 'text-gray-500'}`}>{runner.backVol}</span>
+                          <span className={`text-[14px] sm:text-[15px] font-black leading-none z-10 transition-colors ${runner.flash?.back ? 'text-white' : 'text-[#1c3246]'}`}>{runner.back}</span>
+                          <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${runner.flash?.back ? 'text-white/80' : 'text-gray-600'}`}>{runner.backVol}</span>
                         </button>
                         <button
                           disabled={runner.lay === '-'}
                           onClick={() => onSelectOutcome(runner.name, runner.lay, 'lay', actualMatch.status === 'live', 'bookmaker')}
-                          className={`flex-1 flex flex-col items-center justify-center py-2 active:scale-95 transition-all disabled:opacity-50 disabled:pointer-events-none relative overflow-hidden ${runner.flash?.lay ? 'bg-[#d65d7a]' : 'bg-[#f8c9d4] hover:bg-[#f9b6c6]'}`}
+                          className={`w-16 sm:w-14 flex flex-col items-center justify-center py-2 active:scale-95 transition-all sm:border-r sm:border-white/40 disabled:opacity-50 disabled:pointer-events-none relative overflow-hidden cursor-pointer ${runner.flash?.lay ? 'bg-[#d65d7a]' : 'bg-[#f8c9d4] sm:bg-[#f8a9b8] hover:bg-[#f495a8]'}`}
                         >
-                          <span className={`text-[15px] font-black leading-none z-10 transition-colors ${runner.flash?.lay ? 'text-white' : 'text-[#1c3246]'}`}>{runner.lay}</span>
-                          <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${runner.flash?.lay ? 'text-white/80' : 'text-gray-500'}`}>{runner.layVol}</span>
+                          <span className={`text-[14px] sm:text-[15px] font-black leading-none z-10 transition-colors ${runner.flash?.lay ? 'text-white' : 'text-[#1c3246]'}`}>{runner.lay}</span>
+                          <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${runner.flash?.lay ? 'text-white/80' : 'text-gray-600'}`}>{runner.layVol}</span>
                         </button>
+                        <div className="hidden sm:block w-14 border-r border-white/40 bg-[#f8c9d4]/25"></div>
+                        <div className="hidden sm:block w-14 bg-[#f8c9d4]/25"></div>
                       </div>
                     )}
                   </div>
@@ -1542,24 +1604,269 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
         </div>
       )}
 
-      {/* ACTION BUTTONS: Bet Lock & User Book (Matching Image 1) */}
-      <div className="order-2 px-2 mb-2 flex gap-2">
-        <button
-          onClick={() => alert("Betting locked for this market")}
-          className="flex-1 bg-[#00a884] hover:bg-[#009172] active:scale-98 text-white py-2 px-3 rounded-sm flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-bold shadow-xs transition-all cursor-pointer"
-        >
-          <span>Bet Lock</span>
-          <ChevronDown size={14} />
-        </button>
-        <button
-          onClick={() => setIsFullBetListOpen(true)}
-          className="flex-1 bg-[#00a884] hover:bg-[#009172] active:scale-98 text-white py-2 px-3 rounded-sm flex items-center justify-center text-xs sm:text-[13px] font-bold shadow-xs transition-all cursor-pointer"
-        >
-          User Book
-        </button>
-      </div>
+      {/* 3.5. BETFAIR FANCY MARKET SECTION — Rendered when available from Oddspapi Betfair live feed or selected via tab */}
+      {(activeTab === 'BetFair-Fancy' || (activeTab === 'ALL' && betfairFancyMarkets.length > 0)) && actualMatch.status !== 'completed' && (() => {
+        const hasOpenBfFancy = betfairFancyMarkets.some(f => f.status === 'OPEN');
+        return (
+          <div className="order-2 flex flex-col px-2 mb-2">
+            <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden">
+              <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-2.5 sm:px-3 gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                  <div className={`w-4 h-4 sm:w-5 sm:h-5 ${hasOpenBfFancy ? 'bg-[#00c766] animate-pulse' : 'bg-gray-400'} rounded-full flex items-center justify-center shrink-0 shadow-sm`}>
+                    <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
+                  </div>
+                  <span className="text-[11px] sm:text-[13px] font-black uppercase tracking-wider flex items-center gap-1 truncate">
+                    BETFAIR FANCY <span className="text-white/80 font-bold ml-0.5 text-[10px] sm:text-[11px]">(MaxBet: 2M)</span>
+                    <Info size={13} className="text-white/70 ml-0.5 inline cursor-pointer shrink-0" />
+                  </span>
+                </div>
+                <div className="flex items-center shrink-0 text-[11px] font-black tracking-widest uppercase">
+                  <div className="w-16 sm:w-[168px] text-center bg-[#1c3246] text-white py-1 border-r border-white/20">BACK</div>
+                  <div className="w-16 sm:w-[168px] text-center bg-[#1c3246] text-white py-1">LAY</div>
+                </div>
+              </div>
 
-      {/* 5. FIGURE MARKET SECTION (0-9 Digit Grid) */}
+              {betfairFancyMarkets.length === 0 ? (
+                <div className="py-5 px-4 text-center text-xs font-bold text-gray-500">
+                  Betfair Fancy line markets are not currently open for this match.
+                </div>
+              ) : (
+                <div className="divide-y divide-gray-100">
+                  {betfairFancyMarkets.map((bf, bfIdx) => {
+                    const isSuspended = bf.status === 'SUSPENDED';
+                    const backOdds = bf.backOdds || [];
+                    const layOdds = bf.layOdds || [];
+                    return (
+                      <div key={bfIdx} className="relative flex items-stretch justify-between hover:bg-gray-50 transition-colors">
+                        <div className="flex flex-col justify-center flex-1 min-w-[90px] px-3 py-2 pr-2">
+                          <span className="font-bold text-[#1c3246] text-[13px] leading-tight">{bf.name}</span>
+                          {renderFancyExposure(bf.name) || (
+                            <span className="text-[11px] font-black text-[#00c766] hover:underline cursor-pointer mt-0.5">Book</span>
+                          )}
+                        </div>
+                        {isSuspended ? (
+                          <div className="flex shrink-0 w-32 sm:w-[336px] items-center justify-center py-2 bg-gray-50/70">
+                            <span className="text-[#dc2626] font-black text-[12px] tracking-wider">SUSPENDED</span>
+                          </div>
+                        ) : (
+                          <div className="flex shrink-0">
+                            {Array.from({ length: 3 }).map((_, slotIdx) => {
+                              const odd = backOdds[2 - slotIdx];
+                              const isMain = slotIdx === 2;
+                              const mobileVis = isMain ? 'w-16 sm:w-14 flex' : 'hidden sm:flex sm:w-14';
+                              if (!odd) {
+                                return (
+                                  <div key={`bf-b-${slotIdx}`} className={`${mobileVis} border-r border-white/40 ${isMain ? 'bg-[#bbd9f9]/40' : 'bg-[#bbd9f9]/25'}`}></div>
+                                );
+                              }
+                              return (
+                                <button
+                                  key={`bf-b-${slotIdx}`}
+                                  onClick={() => onSelectOutcome(bf.name, odd.price, 'back', actualMatch.status === 'live', 'betfair_fancy')}
+                                  className={`${mobileVis} flex-col items-center justify-center py-1.5 active:scale-95 transition-all border-r border-white/40 cursor-pointer ${isMain ? 'bg-[#bbd9f9] sm:bg-[#72bbef] hover:bg-[#5caae4]' : 'bg-[#bbd9f9] hover:bg-[#a5d3f8]'}`}
+                                >
+                                  <span className="text-[14px] font-black leading-none text-[#1c3246]">{odd.price}</span>
+                                  <span className="text-[9px] font-bold mt-1 text-gray-600">{odd.volume || '100'}</span>
+                                </button>
+                              );
+                            })}
+                            {Array.from({ length: 3 }).map((_, slotIdx) => {
+                              const odd = layOdds[slotIdx];
+                              const isMain = slotIdx === 0;
+                              const mobileVis = isMain ? 'w-16 sm:w-14 flex' : 'hidden sm:flex sm:w-14';
+                              if (!odd) {
+                                return (
+                                  <div key={`bf-l-${slotIdx}`} className={`${mobileVis} border-r border-white/40 last:border-r-0 ${isMain ? 'bg-[#f8c9d4]/40' : 'bg-[#f8c9d4]/25'}`}></div>
+                                );
+                              }
+                              return (
+                                <button
+                                  key={`bf-l-${slotIdx}`}
+                                  onClick={() => onSelectOutcome(bf.name, odd.price, 'lay', actualMatch.status === 'live', 'betfair_fancy')}
+                                  className={`${mobileVis} flex-col items-center justify-center py-1.5 active:scale-95 transition-all border-r border-white/40 last:border-r-0 cursor-pointer ${isMain ? 'bg-[#f8c9d4] sm:bg-[#f8a9b8] hover:bg-[#f495a8]' : 'bg-[#f8c9d4] hover:bg-[#f9b6c6]'}`}
+                                >
+                                  <span className="text-[14px] font-black leading-none text-[#1c3246]">{odd.price}</span>
+                                  <span className="text-[9px] font-bold mt-1 text-gray-600">{odd.volume || '100'}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* 4. FANCY 2 MARKET SECTION */}
+      {(activeTab === 'ALL' || activeTab === 'Fancy-2') && actualMatch.status !== 'completed' && actualMatch.fancyMarkets && actualMatch.fancyMarkets.length > 0 && (() => {
+        const hasOpenFancy = (actualMatch.fancyMarkets || []).some(f => f.status === 'OPEN');
+        return (
+          <div className="order-2 flex flex-col px-2 mb-2">
+            <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden">
+              <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-2.5 sm:px-3 gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                  <div className={`w-4 h-4 sm:w-5 sm:h-5 ${hasOpenFancy ? 'bg-[#00c766] animate-pulse' : 'bg-gray-400'} rounded-full flex items-center justify-center shrink-0 shadow-sm`}>
+                    <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
+                  </div>
+                  <span className="text-[11px] sm:text-[13px] font-black uppercase tracking-wider flex items-center gap-1 truncate">
+                    FANCY 2 <span className="text-white/80 font-bold ml-0.5 text-[10px] sm:text-[11px]">(MaxBet: 2M)</span>
+                    <Info size={13} className="text-white/70 ml-0.5 inline cursor-pointer shrink-0" />
+                  </span>
+                </div>
+                <div className="flex items-center shrink-0 text-[11px] font-black tracking-widest uppercase">
+                  <div className="hidden sm:block w-14"></div>
+                  <div className="hidden sm:block w-14"></div>
+                  <div className="w-16 sm:w-14 text-center bg-[#1c3246] text-white py-1 border-r border-white/20">BACK</div>
+                  <div className="w-16 sm:w-14 text-center bg-[#1c3246] text-white py-1 sm:border-r sm:border-white/20">LAY</div>
+                  <div className="hidden sm:block w-14"></div>
+                  <div className="hidden sm:block w-14"></div>
+                </div>
+              </div>
+
+              <div className="divide-y divide-gray-100">
+                {actualMatch.fancyMarkets.map((fancy, fIdx) => {
+                  const isSuspended = fancy.status === 'SUSPENDED';
+                  return (
+                    <div key={fIdx} className="relative flex items-center justify-between px-3 py-2 hover:bg-gray-50 transition-colors">
+                      <div className="flex flex-col flex-1 min-w-0 pr-2">
+                        <span className="font-bold text-[#1c3246] text-[13px] leading-tight">{fancy.name}</span>
+                        {renderFancyExposure(fancy.name) || (
+                          <span className="text-[11px] font-black text-[#00c766] hover:underline cursor-pointer mt-0.5">Book</span>
+                        )}
+                      </div>
+                      {isSuspended ? (
+                        <div className="flex shrink-0 w-32 sm:w-[336px] items-center justify-center py-2 bg-gray-50/50">
+                          <span className="text-[#dc2626] font-black text-[12px] tracking-wider">SUSPENDED</span>
+                        </div>
+                      ) : (
+                        <div className="flex shrink-0">
+                          <div className="hidden sm:block w-14 border-r border-white/40 bg-[#bbd9f9]/25"></div>
+                          <div className="hidden sm:block w-14 border-r border-white/40 bg-[#bbd9f9]/25"></div>
+                          <button
+                            disabled={!fancy.backPrice}
+                            onClick={() => onSelectOutcome(fancy.name, fancy.backPrice || 1.95, 'back', actualMatch.status === 'live', 'fancy')}
+                            className="w-16 sm:w-14 flex flex-col items-center justify-center py-1.5 bg-[#bbd9f9] sm:bg-[#72bbef] hover:bg-[#5caae4] active:scale-95 transition-all border-r border-white/40 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                          >
+                            <span className="text-[14px] font-black leading-none text-[#1c3246]">{fancy.backPrice ?? '-'}</span>
+                            <span className="text-[9px] font-bold mt-1 text-gray-600">{fancy.backVol || '100'}</span>
+                          </button>
+                          <button
+                            disabled={!fancy.layPrice}
+                            onClick={() => onSelectOutcome(fancy.name, fancy.layPrice || 1.95, 'lay', actualMatch.status === 'live', 'fancy')}
+                            className="w-16 sm:w-14 flex flex-col items-center justify-center py-1.5 bg-[#f8c9d4] sm:bg-[#f8a9b8] hover:bg-[#f495a8] active:scale-95 transition-all sm:border-r sm:border-white/40 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                          >
+                            <span className="text-[14px] font-black leading-none text-[#1c3246]">{fancy.layPrice ?? '-'}</span>
+                            <span className="text-[9px] font-bold mt-1 text-gray-600">{fancy.layVol || '100'}</span>
+                          </button>
+                          <div className="hidden sm:block w-14 border-r border-white/40 bg-[#f8c9d4]/25"></div>
+                          <div className="hidden sm:block w-14 bg-[#f8c9d4]/25"></div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* 5. TIED MATCH (OTHERS) MARKET SECTION — Directly after Fancy 2 matching screenshot order */}
+      {(activeTab === 'ALL' || activeTab === 'Others') && actualMatch.status !== 'completed' && !isTestMatch && tiedMatchData && (
+        <div className="order-2 flex flex-col px-2 mb-2">
+          <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden">
+            <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-2.5 sm:px-3 gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                <div className="w-4 h-4 sm:w-5 sm:h-5 bg-[#00c766] rounded-full flex items-center justify-center shrink-0 shadow-sm animate-pulse">
+                  <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
+                </div>
+                <span className="text-[11px] sm:text-[13px] font-black uppercase tracking-wider flex items-center gap-1 truncate">
+                  {tiedMatchData.name || 'TIED MATCH'} <span className="text-white/80 font-bold ml-0.5 text-[10px] sm:text-[11px]">(MaxBet: {tiedMatchData.maxBet >= 1000000 ? `${(tiedMatchData.maxBet / 1000000).toFixed(0)}M` : `${(tiedMatchData.maxBet / 1000).toFixed(0)}K`})</span>
+                  <Info size={13} className="text-white/70 ml-0.5 inline cursor-pointer shrink-0" />
+                </span>
+              </div>
+              <div className="flex items-center shrink-0 text-[11px] font-black tracking-widest uppercase">
+                <div className="w-16 sm:w-[168px] text-center bg-[#1c3246] text-white py-1 border-r border-white/20">BACK</div>
+                <div className="w-16 sm:w-[168px] text-center bg-[#1c3246] text-white py-1">LAY</div>
+              </div>
+            </div>
+
+            <div className="relative divide-y divide-gray-100">
+              {tiedMatchData.status === 'SUSPENDED' && (
+                <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] z-10 flex items-center justify-center">
+                  <div className="bg-[#1c3246] text-white px-6 py-2 rounded-full font-black text-xs tracking-widest shadow-2xl animate-pulse">
+                    MARKET SUSPENDED
+                  </div>
+                </div>
+              )}
+              {(tiedMatchData.runners || []).map((runner, rIdx) => {
+                const backOdds = runner.backOdds || [];
+                const layOdds = runner.layOdds || [];
+
+                return (
+                  <div key={rIdx} className="flex items-stretch hover:bg-gray-50 transition-colors">
+                    <div className="flex-1 flex flex-col justify-center px-3 py-2.5 min-w-[90px]">
+                      <span className="font-bold text-[#1c3246] text-[14px]">{runner.name}</span>
+                      {renderRunnerExposure(`tied_${runner.name.toLowerCase()}`)}
+                    </div>
+                    <div className="flex shrink-0">
+                      {Array.from({ length: 3 }).map((_, slotIdx) => {
+                        const odd = backOdds[2 - slotIdx];
+                        const isMain = slotIdx === 2;
+                        const mobileVis = isMain ? 'w-16 sm:w-14 flex' : 'hidden sm:flex sm:w-14';
+                        if (!odd) {
+                          return (
+                            <div key={`b-empty-${slotIdx}`} className={`${mobileVis} border-r border-white/40 ${isMain ? 'bg-[#bbd9f9]/40' : 'bg-[#bbd9f9]/25'}`}></div>
+                          );
+                        }
+                        return (
+                          <button
+                            key={`back-${slotIdx}`}
+                            disabled={tiedMatchData.status === 'SUSPENDED'}
+                            onClick={() => onSelectOutcome(`${tiedMatchData.name} - ${runner.name}`, odd.price, 'back', actualMatch.status === 'live', 'tied_match')}
+                            className={`${mobileVis} flex-col items-center justify-center py-1.5 active:scale-95 transition-all border-r border-white/40 cursor-pointer disabled:opacity-50 disabled:pointer-events-none ${isMain ? 'bg-[#bbd9f9] sm:bg-[#72bbef] hover:bg-[#5caae4]' : 'bg-[#bbd9f9] hover:bg-[#a5d3f8]'}`}
+                          >
+                            <span className="text-[14px] font-black leading-none text-[#1c3246]">{odd.price}</span>
+                            <span className="text-[9px] font-bold mt-1 text-gray-600">{odd.volume}</span>
+                          </button>
+                        );
+                      })}
+                      {Array.from({ length: 3 }).map((_, slotIdx) => {
+                        const odd = layOdds[slotIdx];
+                        const isMain = slotIdx === 0;
+                        const mobileVis = isMain ? 'w-16 sm:w-14 flex' : 'hidden sm:flex sm:w-14';
+                        if (!odd) {
+                          return (
+                            <div key={`l-empty-${slotIdx}`} className={`${mobileVis} border-r border-white/40 last:border-r-0 ${isMain ? 'bg-[#f8c9d4]/40' : 'bg-[#f8c9d4]/25'}`}></div>
+                          );
+                        }
+                        return (
+                          <button
+                            key={`lay-${slotIdx}`}
+                            disabled={tiedMatchData.status === 'SUSPENDED'}
+                            onClick={() => onSelectOutcome(`${tiedMatchData.name} - ${runner.name}`, odd.price, 'lay', actualMatch.status === 'live', 'tied_match')}
+                            className={`${mobileVis} flex-col items-center justify-center py-1.5 active:scale-95 transition-all border-r border-white/40 last:border-r-0 cursor-pointer disabled:opacity-50 disabled:pointer-events-none ${isMain ? 'bg-[#f8c9d4] sm:bg-[#f8a9b8] hover:bg-[#f495a8]' : 'bg-[#f8c9d4] hover:bg-[#f9b6c6]'}`}
+                          >
+                            <span className="text-[14px] font-black leading-none text-[#1c3246]">{odd.price}</span>
+                            <span className="text-[9px] font-bold mt-1 text-gray-600">{odd.volume}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6. FIGURE MARKET SECTION (0-9 Digit Grid) */}
       {(activeTab === 'ALL' || activeTab === 'Figure') && actualMatch.status !== 'completed' && actualMatch.figureMarkets && actualMatch.figureMarkets.length > 0 && (
         actualMatch.figureMarkets.map((figureMarket, fmIdx) => {
           const isFigureOpen = figureMarket.status === 'OPEN' && (figureMarket.digits || []).some(d => d.status === 'OPEN');
@@ -1632,103 +1939,29 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
         })
       )}
 
-      {/* 6. FANCY 2 MARKET SECTION */}
-      {(activeTab === 'ALL' || activeTab === 'Fancy-2') && actualMatch.status !== 'completed' && actualMatch.fancyMarkets && actualMatch.fancyMarkets.length > 0 && (() => {
-        const hasOpenFancy = (actualMatch.fancyMarkets || []).some(f => f.status === 'OPEN');
-        return (
-          <div className="order-2 flex flex-col px-2 mb-2">
-            <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden">
-              <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-3">
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-5 h-5 ${hasOpenFancy ? 'bg-[#00c766] animate-pulse' : 'bg-gray-400'} rounded-full flex items-center justify-center shrink-0 shadow-sm`}>
-                    <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
-                  </div>
-                  <span className="text-[13px] font-black uppercase tracking-wider flex items-center gap-1.5">
-                    FANCY 2 <span className="text-white/80 font-bold ml-1 text-[11px]">(MaxBet: 2M)</span>
-                    <Info size={14} className="text-white/70 ml-1 inline cursor-pointer" />
-                  </span>
-                </div>
-                <div className="flex items-center text-[11px] font-black tracking-widest uppercase">
-                  <div className="hidden sm:block w-12 sm:w-14"></div>
-                  <div className="hidden sm:block w-12 sm:w-14"></div>
-                  <div className="w-14 sm:w-16 text-center bg-[#1c3246] text-white py-1 border-r border-white/20">BACK</div>
-                  <div className="w-14 sm:w-16 text-center bg-[#1c3246] text-white py-1 border-r border-white/20">LAY</div>
-                  <div className="hidden sm:block w-12 sm:w-14"></div>
-                  <div className="hidden sm:block w-12 sm:w-14"></div>
-                </div>
-              </div>
-
-              <div className="divide-y divide-gray-100">
-                {actualMatch.fancyMarkets.map((fancy, fIdx) => {
-                  const isSuspended = fancy.status === 'SUSPENDED';
-                  return (
-                    <div key={fIdx} className="relative flex items-center justify-between px-3 py-2 hover:bg-gray-50 transition-colors">
-                      <div className="flex flex-col flex-1 min-w-0 pr-2">
-                        <span className="font-bold text-[#1c3246] text-[13px] leading-tight">{fancy.name}</span>
-                        {renderFancyExposure(fancy.name) || (
-                          <span className="text-[11px] font-black text-[#00c766] hover:underline cursor-pointer mt-0.5">Book</span>
-                        )}
-                      </div>
-                      {isSuspended ? (
-                        <div className="flex shrink-0 w-28 sm:w-[336px] items-center justify-center py-2 bg-gray-50/50">
-                          <span className="text-[#dc2626] font-black text-[12px] tracking-wider">SUSPENDED</span>
-                        </div>
-                      ) : (
-                        <div className="flex shrink-0">
-                          <div className="hidden sm:block w-12 sm:w-14 border-r border-white/40"></div>
-                          <div className="hidden sm:block w-12 sm:w-14 border-r border-white/40"></div>
-                          <button
-                            disabled={!fancy.backPrice}
-                            onClick={() => onSelectOutcome(fancy.name, fancy.backPrice || 1.95, 'back', actualMatch.status === 'live', 'fancy')}
-                            className="w-14 sm:w-16 flex flex-col items-center justify-center py-1.5 bg-[#bbd9f9] hover:bg-[#a5d3f8] active:scale-95 transition-all border-r border-white/40 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
-                          >
-                            <span className="text-[14px] font-black leading-none text-[#1c3246]">{fancy.backPrice ?? '-'}</span>
-                            <span className="text-[9px] font-bold mt-1 text-gray-600">{fancy.backVol || '100'}</span>
-                          </button>
-                          <button
-                            disabled={!fancy.layPrice}
-                            onClick={() => onSelectOutcome(fancy.name, fancy.layPrice || 1.95, 'lay', actualMatch.status === 'live', 'fancy')}
-                            className="w-14 sm:w-16 flex flex-col items-center justify-center py-1.5 bg-[#f8c9d4] hover:bg-[#f9b6c6] active:scale-95 transition-all border-r border-white/40 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
-                          >
-                            <span className="text-[14px] font-black leading-none text-[#1c3246]">{fancy.layPrice ?? '-'}</span>
-                            <span className="text-[9px] font-bold mt-1 text-gray-600">{fancy.layVol || '100'}</span>
-                          </button>
-                          <div className="hidden sm:block w-12 sm:w-14 border-r border-white/40"></div>
-                          <div className="hidden sm:block w-12 sm:w-14"></div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        );
-      })()}
-
       {/* 7. EVEN / ODD MARKET SECTION */}
       {(activeTab === 'ALL' || activeTab === 'Even-Odd') && actualMatch.status !== 'completed' && actualMatch.evenOddMarkets && actualMatch.evenOddMarkets.length > 0 && (() => {
         const hasOpenEvenOdd = (actualMatch.evenOddMarkets || []).some(eo => eo.status === 'OPEN');
         return (
           <div className="order-2 flex flex-col px-2 mb-2">
             <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden">
-              <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-3">
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-5 h-5 ${hasOpenEvenOdd ? 'bg-[#00c766] animate-pulse' : 'bg-gray-400'} rounded-full flex items-center justify-center shrink-0 shadow-sm`}>
+              <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-2.5 sm:px-3 gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                  <div className={`w-4 h-4 sm:w-5 sm:h-5 ${hasOpenEvenOdd ? 'bg-[#00c766] animate-pulse' : 'bg-gray-400'} rounded-full flex items-center justify-center shrink-0 shadow-sm`}>
                     <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
                   </div>
-                  <span className="text-[13px] font-black uppercase tracking-wider flex items-center gap-1.5">
-                    EVEN / ODD <span className="text-white/80 font-bold ml-1 text-[11px]">(MaxBet: 2M)</span>
-                    <Info size={14} className="text-white/70 ml-1 inline cursor-pointer" />
+                  <span className="text-[11px] sm:text-[13px] font-black uppercase tracking-wider flex items-center gap-1 truncate">
+                    EVEN / ODD <span className="text-white/80 font-bold ml-0.5 text-[10px] sm:text-[11px]">(MaxBet: 2M)</span>
+                    <Info size={13} className="text-white/70 ml-0.5 inline cursor-pointer shrink-0" />
                   </span>
                 </div>
-                <div className="flex items-center text-[11px] font-black tracking-widest uppercase">
-                  <div className="hidden sm:block w-12 sm:w-14"></div>
-                  <div className="hidden sm:block w-12 sm:w-14"></div>
-                  <div className="w-14 sm:w-16 text-center bg-[#1c3246] text-white py-1 border-r border-white/20">BACK</div>
-                  <div className="w-14 sm:w-16 text-center bg-[#1c3246] text-white py-1 border-r border-white/20">LAY</div>
-                  <div className="hidden sm:block w-12 sm:w-14"></div>
-                  <div className="hidden sm:block w-12 sm:w-14"></div>
+                <div className="flex items-center shrink-0 text-[11px] font-black tracking-widest uppercase">
+                  <div className="hidden sm:block w-14"></div>
+                  <div className="hidden sm:block w-14"></div>
+                  <div className="w-16 sm:w-14 text-center bg-[#1c3246] text-white py-1 border-r border-white/20">BACK</div>
+                  <div className="w-16 sm:w-14 text-center bg-[#1c3246] text-white py-1 sm:border-r sm:border-white/20">LAY</div>
+                  <div className="hidden sm:block w-14"></div>
+                  <div className="hidden sm:block w-14"></div>
                 </div>
               </div>
 
@@ -1744,17 +1977,17 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                         )}
                       </div>
                       {isSuspended ? (
-                        <div className="flex shrink-0 w-28 sm:w-[336px] items-center justify-center py-2 bg-gray-50/50">
+                        <div className="flex shrink-0 w-32 sm:w-[336px] items-center justify-center py-2 bg-gray-50/50">
                           <span className="text-[#dc2626] font-black text-[12px] tracking-wider">SUSPENDED</span>
                         </div>
                       ) : (
                         <div className="flex shrink-0">
-                          <div className="hidden sm:block w-12 sm:w-14 border-r border-white/40"></div>
-                          <div className="hidden sm:block w-12 sm:w-14 border-r border-white/40"></div>
+                          <div className="hidden sm:block w-14 border-r border-white/40 bg-[#bbd9f9]/25"></div>
+                          <div className="hidden sm:block w-14 border-r border-white/40 bg-[#bbd9f9]/25"></div>
                           <button
                             disabled={!eoMarket.backPrice}
                             onClick={() => onSelectOutcome(eoMarket.name, eoMarket.backPrice, 'back', actualMatch.status === 'live', 'even_odd')}
-                            className="w-14 sm:w-16 flex flex-col items-center justify-center py-1.5 bg-[#bbd9f9] hover:bg-[#a5d3f8] active:scale-95 transition-all border-r border-white/40 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                            className="w-16 sm:w-14 flex flex-col items-center justify-center py-1.5 bg-[#bbd9f9] sm:bg-[#72bbef] hover:bg-[#5caae4] active:scale-95 transition-all border-r border-white/40 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                           >
                             <span className="text-[14px] font-black leading-none text-[#1c3246]">{eoMarket.backPrice ?? '-'}</span>
                             <span className="text-[9px] font-bold mt-1 text-gray-600">{eoMarket.backVol || '98'}</span>
@@ -1762,13 +1995,13 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                           <button
                             disabled={!eoMarket.layPrice}
                             onClick={() => onSelectOutcome(eoMarket.name, eoMarket.layPrice, 'lay', actualMatch.status === 'live', 'even_odd')}
-                            className="w-14 sm:w-16 flex flex-col items-center justify-center py-1.5 bg-[#f8c9d4] hover:bg-[#f9b6c6] active:scale-95 transition-all border-r border-white/40 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                            className="w-16 sm:w-14 flex flex-col items-center justify-center py-1.5 bg-[#f8c9d4] sm:bg-[#f8a9b8] hover:bg-[#f495a8] active:scale-95 transition-all sm:border-r sm:border-white/40 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                           >
                             <span className="text-[14px] font-black leading-none text-[#1c3246]">{eoMarket.layPrice ?? '-'}</span>
                             <span className="text-[9px] font-bold mt-1 text-gray-600">{eoMarket.layVol || '102'}</span>
                           </button>
-                          <div className="hidden sm:block w-12 sm:w-14 border-r border-white/40"></div>
-                          <div className="hidden sm:block w-12 sm:w-14"></div>
+                          <div className="hidden sm:block w-14 border-r border-white/40 bg-[#f8c9d4]/25"></div>
+                          <div className="hidden sm:block w-14 bg-[#f8c9d4]/25"></div>
                         </div>
                       )}
                     </div>
@@ -1780,95 +2013,22 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
         );
       })()}
 
-      {/* 8. TIED MATCH (OTHERS) MARKET SECTION — Footer for T10 / T20 / ODI */}
-      {(activeTab === 'ALL' || activeTab === 'Others') && actualMatch.status !== 'completed' && !isTestMatch && tiedMatchData && (
-        <div className="order-3 flex flex-col px-2 mb-2">
-          <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden">
-            <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-5 h-5 bg-[#00c766] rounded-full flex items-center justify-center shrink-0 shadow-sm animate-pulse">
-                  <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
-                </div>
-                <span className="text-[13px] font-black uppercase tracking-wider flex items-center gap-1.5">
-                  {tiedMatchData.name || 'TIED MATCH'} <span className="text-white/80 font-bold ml-1 text-[11px]">(MaxBet: {tiedMatchData.maxBet >= 1000000 ? `${(tiedMatchData.maxBet / 1000000).toFixed(0)}M` : `${(tiedMatchData.maxBet / 1000).toFixed(0)}K`})</span>
-                  <Info size={14} className="text-white/70 ml-1 inline cursor-pointer" />
-                </span>
-              </div>
-              <div className="flex items-center text-[11px] font-black tracking-widest uppercase">
-                <div className="w-40 sm:w-44 text-center bg-[#1c3246] text-white py-1 border-r border-white/20">BACK</div>
-                <div className="w-40 sm:w-44 text-center bg-[#1c3246] text-white py-1">LAY</div>
-              </div>
-            </div>
-
-            <div className="relative divide-y divide-gray-100">
-              {tiedMatchData.status === 'SUSPENDED' && (
-                <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] z-10 flex items-center justify-center">
-                  <div className="bg-[#1c3246] text-white px-6 py-2 rounded-full font-black text-xs tracking-widest shadow-2xl animate-pulse">
-                    MARKET SUSPENDED
-                  </div>
-                </div>
-              )}
-              {(tiedMatchData.runners || []).map((runner, rIdx) => {
-                const backOdds = runner.backOdds || [];
-                const layOdds = runner.layOdds || [];
-
-                return (
-                  <div key={rIdx} className="flex items-stretch hover:bg-gray-50 transition-colors">
-                    <div className="flex-1 flex flex-col justify-center px-3 py-2.5 min-w-[100px]">
-                      <span className="font-bold text-[#1c3246] text-[14px]">{runner.name}</span>
-                      {renderRunnerExposure(`tied_${runner.name.toLowerCase()}`)}
-                    </div>
-                    <div className="flex shrink-0">
-                      {Array.from({ length: 3 }).map((_, slotIdx) => {
-                        const odd = backOdds[2 - slotIdx];
-                        const isMain = slotIdx === 2;
-                        if (!odd) {
-                          return (
-                            <div key={`b-empty-${slotIdx}`} className={`w-13 sm:w-14 border-r border-white/40 ${isMain ? 'bg-[#bbd9f9]/40' : 'bg-transparent'}`}></div>
-                          );
-                        }
-                        return (
-                          <button
-                            key={`back-${slotIdx}`}
-                            disabled={tiedMatchData.status === 'SUSPENDED'}
-                            onClick={() => onSelectOutcome(`${tiedMatchData.name} - ${runner.name}`, odd.price, 'back', actualMatch.status === 'live', 'tied_match')}
-                            className={`w-13 sm:w-14 flex flex-col items-center justify-center py-1.5 active:scale-95 transition-all border-r border-white/40 cursor-pointer disabled:opacity-50 disabled:pointer-events-none ${isMain ? 'bg-[#72bbef]' : 'bg-[#bbd9f9]'
-                              } hover:bg-[#a5d3f8]`}
-                          >
-                            <span className="text-[14px] font-black leading-none text-[#1c3246]">{odd.price}</span>
-                            <span className="text-[9px] font-bold mt-1 text-gray-600">{odd.volume}</span>
-                          </button>
-                        );
-                      })}
-                      {Array.from({ length: 3 }).map((_, slotIdx) => {
-                        const odd = layOdds[slotIdx];
-                        const isMain = slotIdx === 0;
-                        if (!odd) {
-                          return (
-                            <div key={`l-empty-${slotIdx}`} className="w-13 sm:w-14 border-r border-white/40 bg-transparent"></div>
-                          );
-                        }
-                        return (
-                          <button
-                            key={`lay-${slotIdx}`}
-                            disabled={tiedMatchData.status === 'SUSPENDED'}
-                            onClick={() => onSelectOutcome(`${tiedMatchData.name} - ${runner.name}`, odd.price, 'lay', actualMatch.status === 'live', 'tied_match')}
-                            className={`w-13 sm:w-14 flex flex-col items-center justify-center py-1.5 active:scale-95 transition-all border-r border-white/40 cursor-pointer disabled:opacity-50 disabled:pointer-events-none ${isMain ? 'bg-[#f8a9b8]' : 'bg-[#f8c9d4]'
-                              } hover:bg-[#f9b6c6]`}
-                          >
-                            <span className="text-[14px] font-black leading-none text-[#1c3246]">{odd.price}</span>
-                            <span className="text-[9px] font-bold mt-1 text-gray-600">{odd.volume}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* ACTION BUTTONS: Bet Lock & User Book */}
+      <div className="order-3 px-2 mb-2 flex gap-2">
+        <button
+          onClick={() => alert("Betting locked for this market")}
+          className="flex-1 bg-[#00a884] hover:bg-[#009172] active:scale-98 text-white py-2 px-3 rounded-sm flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-bold shadow-xs transition-all cursor-pointer"
+        >
+          <span>Bet Lock</span>
+          <ChevronDown size={14} />
+        </button>
+        <button
+          onClick={() => setIsFullBetListOpen(true)}
+          className="flex-1 bg-[#00a884] hover:bg-[#009172] active:scale-98 text-white py-2 px-3 rounded-sm flex items-center justify-center text-xs sm:text-[13px] font-bold shadow-xs transition-all cursor-pointer"
+        >
+          User Book
+        </button>
+      </div>
 
       {/* 4. BPEXCH TV & BROADCAST SCORE CARD (Shifted into footer right before Open Bets & Matched Bets) */}
       {(activeTab === 'ALL' || activeTab === 'Score Card') && (

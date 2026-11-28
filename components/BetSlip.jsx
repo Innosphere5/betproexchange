@@ -17,13 +17,19 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
   const updateCalculations = (stkVal, oddsVal) => {
     const s = Math.round(parseFloat(stkVal) || 0);
     const o = parseFloat(oddsVal !== undefined ? oddsVal : odds) || 0;
-    if (s <= 0 || o <= 1) {
+    const isLineMarket = selection?.marketType === 'betfair_fancy';
+    if (s <= 0 || (isLineMarket ? o <= 0 : o <= 1)) {
       setProfitText("- / -");
       return;
     }
 
     try {
-      if (selection?.marketType === 'fancy') {
+      if (isLineMarket) {
+        const side = type === 'lay' ? FANCY.NO : FANCY.YES;
+        const line = Math.max(0, Math.round(o));
+        const bet = fancyBet({ side, line, rate: 100, stake: s });
+        setProfitText(slipProfitText(bet));
+      } else if (selection?.marketType === 'fancy') {
         const side = type === 'lay' ? FANCY.NO : FANCY.YES;
         const line = Number.isInteger(Number(selection?.line)) ? parseInt(selection.line) : 50;
         const rate = Math.round(o * 100) > 100 ? Math.round(o * 100) : 100;
@@ -60,7 +66,10 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
 
   const handleDecrementOdds = () => {
     const cur = parseFloat(odds) || 0;
-    const next = Math.max(1.01, parseFloat((cur - 0.01).toFixed(2)));
+    const isLineMarket = selection?.marketType === 'betfair_fancy';
+    const next = isLineMarket
+      ? Math.max(1, Math.round(cur - 1))
+      : Math.max(1.01, parseFloat((cur - 0.01).toFixed(2)));
     setOdds(next);
     updateCalculations(stake, next);
     if (errorMessage) setErrorMessage(null);
@@ -68,7 +77,10 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
 
   const handleIncrementOdds = () => {
     const cur = parseFloat(odds) || 0;
-    const next = parseFloat((cur + 0.01).toFixed(2));
+    const isLineMarket = selection?.marketType === 'betfair_fancy';
+    const next = isLineMarket
+      ? Math.round(cur + 1)
+      : parseFloat((cur + 0.01).toFixed(2));
     setOdds(next);
     updateCalculations(stake, next);
     if (errorMessage) setErrorMessage(null);
@@ -166,6 +178,11 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
           {selection?.marketType === 'bookmaker' && (
             <span className="bg-purple-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
               Bookmaker
+            </span>
+          )}
+          {selection?.marketType === 'betfair_fancy' && (
+            <span className="bg-sky-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
+              BetFair Fancy
             </span>
           )}
           {isOddsAltered && (

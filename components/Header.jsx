@@ -30,7 +30,7 @@ export default function Header({ setIsSidebarOpen, onDashboardClick, selectedMat
         activeBets.forEach(b => {
           const mType = b.marketType || 'match_odds';
           let mKey = `${b.matchId}_${mType}`;
-          if (['fancy', 'figure', 'even_odd'].includes(mType)) {
+          if (['fancy', 'betfair_fancy', 'figure', 'even_odd'].includes(mType)) {
             const runnerBase = b.runner ? b.runner.split(' - ')[0] : 'default';
             mKey = `${b.matchId}_${mType}_${runnerBase}`;
           }
@@ -164,38 +164,11 @@ export default function Header({ setIsSidebarOpen, onDashboardClick, selectedMat
 
         {/* Right Info: Balance + User */}
         <div className="flex items-center text-xs lg:text-sm font-bold tracking-wide gap-1.5 sm:gap-2.5 lg:gap-3 shrink-0">
-          {/* Balance Pill */}
-          <div className="flex items-center bg-[#1c3246] px-2 py-1 rounded border border-white/10 shadow-inner gap-1.5 sm:gap-2.5 text-[11px] sm:text-xs font-bold shrink-0">
+          {/* Balance Pill — current wallet only */}
+          <div className="flex items-center bg-[#1c3246] px-2.5 py-1 rounded border border-white/10 shadow-inner text-[11px] sm:text-xs font-bold shrink-0">
             <div className="flex items-center">
-              <span className="text-[#00c766] font-bold">B:</span> 
+              <span className="text-[#00c766] font-bold">B:</span>
               <span className="ml-1 text-white">{walletBalance ? walletBalance.toLocaleString() : "0"}</span>
-            </div>
-            <span className="text-white/20">|</span>
-            <div className="flex items-center">
-              <span className="text-gray-300 font-bold">Exp:</span>
-              <span className={`ml-1 font-bold ${totalExposure > 0 ? 'text-[#ff6b81]' : 'text-gray-300'}`}>
-                {totalExposure > 0 ? `-${totalExposure.toLocaleString()}` : "0"}
-              </span>
-            </div>
-            <span className="text-white/20">|</span>
-            <div className="hidden md:flex items-center">
-              <span className="text-gray-400">Csh:</span>
-              <span className="ml-1 text-white">{(walletBalance - (creditBalance || 0)).toLocaleString()}</span>
-            </div>
-            <div className="hidden md:flex items-center">
-              <span className="text-gray-400 ml-1">Crd:</span>
-              <span className="ml-1 text-white">{(creditBalance || 0).toLocaleString()}</span>
-            </div>
-            {creditBalance > 0 && (
-              <div className="flex md:hidden items-center text-[10px] text-gray-400">
-                ({creditBalance.toLocaleString()} C)
-              </div>
-            )}
-            <div className="flex items-center">
-              <span className="text-gray-400">L:</span>
-              <span className={`ml-1 font-bold ${totalLiability < 0 ? 'text-[#ff6b81]' : 'text-gray-300'}`}>
-                {totalLiability < 0 ? formatUnits(totalLiability) : "0"}
-              </span>
             </div>
           </div>
 

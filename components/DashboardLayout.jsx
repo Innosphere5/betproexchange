@@ -474,6 +474,16 @@ export default function DashboardLayout({ children }) {
         }));
     });
 
+    // ─── Betfair Fancy Market Live Updates ─────────────────────────────────────
+    socket.on('betfair_fancy_market_update', (data) => {
+        setCricketMatches(prev => prev.map(m => {
+            if (String(m.matchId) === String(data.matchId ?? '')) {
+                return { ...m, betfairFancyMarkets: data.betfairFancyMarkets ?? m.betfairFancyMarkets };
+            }
+            return m;
+        }));
+    });
+
     const fetchMatches = async () => {
       try {
         const res = await fetch(`${getApiUrl()}/api/matches`);
