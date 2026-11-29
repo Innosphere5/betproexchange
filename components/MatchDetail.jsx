@@ -987,10 +987,11 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
   const bmBackOddsDraw = actualMatch.bookmakerBackDraw || (showOdds ? actualMatch.backOddsDraw : null);
   const bmLayOddsDraw = actualMatch.bookmakerLayDraw || (showOdds && actualMatch.layOddsDraw ? Number((actualMatch.layOddsDraw > (actualMatch.backOddsDraw || 0) ? actualMatch.layOddsDraw + 0.01 : (actualMatch.backOddsDraw || 0) + 0.02).toFixed(2)) : null);
 
+  const statusLower = String(actualMatch.score?.statusText || actualMatch.statusText || '').toLowerCase();
   const isStumps = Boolean(
-    actualMatch.score?.statusText?.toLowerCase()?.includes('stump') ||
-    actualMatch.statusText?.toLowerCase()?.includes('stump') ||
-    (isTestMatch && (actualMatch.score?.statusText?.toLowerCase()?.includes('day') || actualMatch.statusText?.toLowerCase()?.includes('day')))
+    statusLower.includes('stump') ||
+    statusLower.includes('lunch') ||
+    statusLower.includes('tea')
   );
 
   const isBookmakerSuspended = actualMatch.bookmakerMarketStatus === 'SUSPENDED' || isStumps || (!bmBackOddsA && !bmBackOddsB);
@@ -1313,9 +1314,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
               })}
               {isStumps && (
                 <div className="px-3 py-2 text-xs font-bold text-red-600 bg-white border-t border-gray-200 uppercase tracking-wide">
-                  {actualMatch.score?.statusText && actualMatch.score.statusText.toLowerCase().includes('stump')
-                    ? actualMatch.score.statusText
-                    : 'Day 2 Stumps Betting Closed'}
+                  {actualMatch.score?.statusText || actualMatch.statusText || 'Play Paused — Betting Suspended'}
                 </div>
               )}
             </div>
