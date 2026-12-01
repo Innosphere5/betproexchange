@@ -87,6 +87,46 @@ const upsertLiveMatches = (prevList, liveList) => {
   return filterActiveMatches(result);
 };
 
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+const filterValidResults = (list) => {
+  if (!Array.isArray(list)) return [];
+  const nowMs = Date.now();
+  const dedup = new Map();
+  for (const r of list) {
+    if (!r || !r.matchId) continue;
+    const completedAtMs = r.completedAt ? new Date(r.completedAt).getTime() : (r.lastUpdated ? new Date(r.lastUpdated).getTime() : nowMs);
+    const expiresAtMs = r.expiresAt ? new Date(r.expiresAt).getTime() : (completedAtMs + ONE_DAY_MS);
+    if (expiresAtMs <= nowMs) continue;
+    const key = normalizeMatchIdKey(r.matchId);
+    const entry = {
+      ...r,
+      status: 'completed',
+      isCompleted: true,
+      completedAt: new Date(completedAtMs).toISOString(),
+      expiresAt: new Date(expiresAtMs).toISOString(),
+    };
+    const prev = dedup.get(key);
+    if (!prev || new Date(entry.lastUpdated || 0) >= new Date(prev.lastUpdated || 0)) {
+      dedup.set(key, entry);
+    }
+  }
+  return Array.from(dedup.values()).sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt));
+};
+
+const saveResultsCache = (list) => {
+  try {
+    const valid = filterValidResults(list);
+    if (typeof window !== 'undefined') {
+      if (valid.length > 0) {
+        localStorage.setItem('bpx_cached_results', JSON.stringify(valid));
+      } else {
+        localStorage.removeItem('bpx_cached_results');
+      }
+    }
+  } catch (_) {}
+};
+
 const saveMatchesCache = (list) => {
   try {
     const active = filterActiveMatches(list);
@@ -111,6 +151,7 @@ export default function DashboardLayout({ children }) {
   const [betSelection, setBetSelection] = useState(null);
   // Keep initial SSR state [] to prevent React hydration mismatch; hydrated synchronously in useEffect
   const [cricketMatches, setCricketMatches] = useState([]);
+  const [completedResults, setCompletedResults] = useState([]);
   const [walletBalance, setWalletBalance] = useState(0);
   const [creditBalance, setCreditBalance] = useState(0);
   const [socketInstance, setSocketInstance] = useState(null);
@@ -158,7 +199,7 @@ export default function DashboardLayout({ children }) {
   };
 
   useEffect(() => {
-    // Immediate client hydration from cached catalog (avoids React SSR hydration mismatch while displaying <1ms)
+    // Immediate client hydration from cached catalog & 24h cached results
     try {
       const cached = localStorage.getItem('bpx_cached_matches');
       if (cached) {
@@ -167,6 +208,15 @@ export default function DashboardLayout({ children }) {
           setCricketMatches(prev => (prev.length === 0 ? parsed : prev));
         } else {
           localStorage.removeItem('bpx_cached_matches');
+        }
+      }
+      const cachedResults = localStorage.getItem('bpx_cached_results');
+      if (cachedResults) {
+        const validRes = filterValidResults(JSON.parse(cachedResults));
+        if (validRes.length > 0) {
+          setCompletedResults(prev => (prev.length === 0 ? validRes : prev));
+        } else {
+          localStorage.removeItem('bpx_cached_results');
         }
       }
     } catch (_) {}
@@ -238,7 +288,45 @@ export default function DashboardLayout({ children }) {
         setCricketMatches(active);
     });
 
+    const completedIdSet = new Set();
+
+    const applyCompletedMatch = (data) => {
+      if (!data?.matchId) return;
+      const endedKey = normalizeMatchIdKey(data.matchId);
+      if (endedKey) completedIdSet.add(endedKey);
+      let existingRef = null;
+      setCricketMatches(prev => {
+        existingRef = (prev || []).find(m => normalizeMatchIdKey(m?.matchId) === endedKey) || null;
+        const next = filterActiveMatches(
+          (prev || []).filter(m => normalizeMatchIdKey(m?.matchId) !== endedKey)
+        );
+        saveMatchesCache(next);
+        return next;
+      });
+      setCompletedResults(prev => {
+        const merged = {
+          ...(existingRef || {}),
+          ...data,
+          matchId: data.matchId,
+          status: 'completed',
+          isCompleted: true,
+          winner: data.winner || existingRef?.winner || 'VOID',
+          completedAt: data.completedAt || new Date().toISOString(),
+          expiresAt: data.expiresAt || new Date(Date.now() + ONE_DAY_MS).toISOString(),
+          score: { ...(existingRef?.score || {}), ...(data.score || {}), overs: 'Final', status: 'completed' },
+          lastUpdated: new Date().toISOString(),
+        };
+        const nextRes = filterValidResults([merged, ...(prev || [])]);
+        saveResultsCache(nextRes);
+        return nextRes;
+      });
+    };
+
     socket.on('live_score_update', (data) => {
+        if (data?.status === 'completed' || data?.status === 'resulted' || data?.winner) {
+          applyCompletedMatch(data);
+          return;
+        }
         setCricketMatches(prev => filterActiveMatches(prev.map(m => {
             const mId = String(m.matchId || '').trim();
             const dId = String(data.matchId || '').trim();
@@ -393,15 +481,12 @@ export default function DashboardLayout({ children }) {
         }));
     });
 
-    socket.on('match_result', (data) => {
-        setCricketMatches(prev => {
-            const endedKey = normalizeMatchIdKey(data?.matchId);
-            const next = filterActiveMatches(
-                (prev || []).filter(m => normalizeMatchIdKey(m?.matchId) !== endedKey)
-            );
-            saveMatchesCache(next);
-            return next;
-        });
+    socket.on('match_result', applyCompletedMatch);
+    socket.on('match_settled', applyCompletedMatch);
+    socket.on('match_updated', (data) => {
+      if (data?.status === 'completed' || data?.status === 'resulted' || data?.winner) {
+        applyCompletedMatch(data);
+      }
     });
 
     const handleDashboardTossUpdate = (data) => {
@@ -484,14 +569,49 @@ export default function DashboardLayout({ children }) {
         }));
     });
 
+    const fetchResults = async () => {
+      try {
+        const res = await fetch(`${getApiUrl()}/api/matches/results`);
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data)) {
+            const valid = filterValidResults(data);
+            completedIdSet.clear();
+            valid.forEach(r => completedIdSet.add(normalizeMatchIdKey(r.matchId)));
+            setCompletedResults(prev => {
+              const merged = filterValidResults([...(valid || []), ...(prev || [])]);
+              merged.forEach(r => completedIdSet.add(normalizeMatchIdKey(r.matchId)));
+              saveResultsCache(merged);
+              return merged;
+            });
+
+            // Also ensure completed matches are purged from active live/upcoming catalog
+            if (completedIdSet.size > 0) {
+              setCricketMatches(prev => {
+                const cleaned = filterActiveMatches(
+                  (prev || []).filter(m => !completedIdSet.has(normalizeMatchIdKey(m?.matchId)))
+                );
+                saveMatchesCache(cleaned);
+                return cleaned;
+              });
+            }
+          }
+        }
+      } catch (err) {
+        // Gracefully silent on transient poll failure
+      }
+    };
+
     const fetchMatches = async () => {
       try {
         const res = await fetch(`${getApiUrl()}/api/matches`);
         if (res.ok) {
           const data = await res.json();
-          if (Array.isArray(data) && data.length > 0) {
+          if (Array.isArray(data)) {
             setCricketMatches(prev => {
-              const activeData = filterActiveMatches(data);
+              const activeData = filterActiveMatches(data).filter(
+                m => !completedIdSet.has(normalizeMatchIdKey(m?.matchId))
+              );
               const byId = new Map((prev || []).map(m => [normalizeMatchIdKey(m?.matchId), m]));
               const merged = activeData.map(d => {
                 const old = byId.get(normalizeMatchIdKey(d?.matchId));
@@ -502,9 +622,7 @@ export default function DashboardLayout({ children }) {
                 }
                 return d;
               });
-              const dataIds = new Set(merged.map(m => normalizeMatchIdKey(m?.matchId)));
-              const missingLive = (prev || []).filter(m => m?.status === 'live' && !isMatchCompletedOrEnded(m) && !dataIds.has(normalizeMatchIdKey(m?.matchId)));
-              const finalSorted = filterActiveMatches([...missingLive, ...merged]);
+              const finalSorted = filterActiveMatches(merged);
               saveMatchesCache(finalSorted);
               return finalSorted;
             });
@@ -520,10 +638,15 @@ export default function DashboardLayout({ children }) {
         const res = await fetch(`${getApiUrl()}/api/matches/live`);
         if (res.ok) {
           const liveData = await res.json();
-          if (Array.isArray(liveData) && liveData.length > 0) {
+          if (Array.isArray(liveData)) {
+            const activeLiveIds = new Set(liveData.map(ld => normalizeMatchIdKey(ld?.matchId)).filter(Boolean));
             setCricketMatches(prev => {
-              // Upsert live matches at the top even if prev is [] on first visit
-              const updated = upsertLiveMatches(prev, liveData);
+              // Remove any previously-live match that dropped out of /api/matches/live (likely settled/completed)
+              const stillValidPrev = (prev || []).filter(m =>
+                !completedIdSet.has(normalizeMatchIdKey(m?.matchId)) &&
+                (m?.status !== 'live' || activeLiveIds.has(normalizeMatchIdKey(m?.matchId)))
+              );
+              const updated = upsertLiveMatches(stillValidPrev, liveData);
               saveMatchesCache(updated);
               return updated;
             });
@@ -534,16 +657,26 @@ export default function DashboardLayout({ children }) {
       }
     };
 
-    // Prioritize lightweight /live endpoint first so live matches render immediately on first visit
+    // Prioritize lightweight /live endpoint first, along with active catalog and 24h results cache
     fetchLiveScores();
     fetchMatches();
-    const matchesRefetchInterval = setInterval(fetchMatches, 30000);
+    fetchResults();
+    const matchesRefetchInterval = setInterval(fetchMatches, 15000);
     const liveScoresInterval = setInterval(fetchLiveScores, 3000);
+    const resultsRefetchInterval = setInterval(() => {
+      fetchResults();
+      setCompletedResults(prev => {
+        const valid = filterValidResults(prev);
+        saveResultsCache(valid);
+        return valid;
+      });
+    }, 30000);
     const walletPollInterval = isVercelBackend ? setInterval(fetchWallet, 4000) : null;
 
     return () => {
       clearInterval(matchesRefetchInterval);
       clearInterval(liveScoresInterval);
+      clearInterval(resultsRefetchInterval);
       if (walletPollInterval) clearInterval(walletPollInterval);
       if (socket && typeof socket.disconnect === 'function') {
         socket.disconnect();
@@ -664,6 +797,7 @@ export default function DashboardLayout({ children }) {
       selectedMatchId, 
       betSelection, 
       cricketMatches,
+      completedResults,
       walletBalance,
       creditBalance,
       socket: socketInstance,

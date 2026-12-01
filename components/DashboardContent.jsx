@@ -28,10 +28,24 @@ const formatScoreDisplay = (runsStr, fallbackWickets = 0) => {
 
 export default function DashboardContent() {
   const router = useRouter();
-  const { currentView, selectedMatchId, handleSelectMatch, handleSelectOutcome, betSelection, clearBetSelection, cricketMatches } = useDashboard();
+  const { currentView, selectedMatchId, handleSelectMatch, handleSelectOutcome, betSelection, clearBetSelection, cricketMatches, completedResults } = useDashboard();
   const [activeCricketFilter, setActiveCricketFilter] = useState("ALL");
 
+  const validCompletedResults = useMemo(() => {
+    const nowMs = Date.now();
+    return (completedResults || []).filter((r) => {
+      if (!r) return false;
+      const expMs = r.expiresAt
+        ? new Date(r.expiresAt).getTime()
+        : (r.completedAt ? new Date(r.completedAt).getTime() + 24 * 60 * 60 * 1000 : 0);
+      return expMs > nowMs;
+    });
+  }, [completedResults]);
+
   const filteredMatches = useMemo(() => {
+    if (activeCricketFilter === "RESULTS") {
+      return validCompletedResults;
+    }
     const activeOnly = (cricketMatches || []).filter(
       m => m && m.status !== 'completed' && m.status !== 'resulted' && !m.winner && !m.isCompleted
     );
@@ -105,12 +119,14 @@ export default function DashboardContent() {
     );
   }
 
+  const showRecentResults = (activeCricketFilter === "ALL" || activeCricketFilter === "RESULTS") && validCompletedResults.length > 0;
   const matchRows = [
     {
       id: "cricket-header", sport: "cricket", isHeader: true, label: "Cricket",
       rightCols: ["Matched", "1", "X", "2"]
     },
-    ...filteredMatches
+    ...(activeCricketFilter === "RESULTS" ? [] : filteredMatches),
+    ...(showRecentResults ? validCompletedResults.map(r => ({ ...r, status: 'completed' })) : [])
   ];
 
   return (
@@ -210,6 +226,7 @@ export default function DashboardContent() {
                     { id: "BBL", label: "🔥 BBL / WBBL" },
                     { id: "T10", label: "⚡ T10 League" },
                     { id: "LIVE", label: "🔴 In-Play (Live)" },
+                    { id: "RESULTS", label: `🏆 Results (${validCompletedResults.length})` },
                     { id: "PAK_IND", label: "🇵🇰 Pakistan & 🇮🇳 India" },
                     { id: "INTERNATIONAL", label: "🌍 International" }
                   ].map((tab) => (

@@ -378,9 +378,12 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     const handleLiveScore = (data) => {
       if (isSameMatch(data.matchId, matchId)) {
         lastSocketScoreAtRef.current = Date.now();
+        const isDone = data.status === 'completed' || data.status === 'resulted' || Boolean(data.winner);
         setFetchedMatch(prev => ({
           ...(prev || {}),
           status: data.status || prev?.status || 'live',
+          winner: data.winner ?? prev?.winner,
+          isCompleted: isDone || Boolean(prev?.isCompleted),
           tossWinner: data.tossWinner ?? prev?.tossWinner,
           tossDecision: data.tossDecision ?? prev?.tossDecision,
           score: {
@@ -538,6 +541,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     socket.on('live_score_update', handleLiveScore);
     socket.on('match_updated', handleMatchUpdate);
     socket.on('match_settled', handleMatchSettled);
+    socket.on('match_result', handleMatchSettled);
     socket.on('toss_odds_update', handleTossUpdate);
     socket.on('toss_settled', handleTossUpdate);
 
@@ -555,6 +559,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       socket.off('live_score_update', handleLiveScore);
       socket.off('match_updated', handleMatchUpdate);
       socket.off('match_settled', handleMatchSettled);
+      socket.off('match_result', handleMatchSettled);
       socket.off('toss_odds_update', handleTossUpdate);
       socket.off('toss_settled', handleTossUpdate);
     };
@@ -577,9 +582,16 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     score: { ...(rawMatch?.score || {}), ...(fetchedMatch?.score || {}) }
   };
 
-  const isCompleted = Boolean(
+  const explicitlyCompleted = Boolean(
+    fetchedMatch &&
+    (fetchedMatch.isCompleted === true ||
+      fetchedMatch.status === 'completed' ||
+      fetchedMatch.status === 'resulted' ||
+      Boolean(fetchedMatch.winner))
+  );
+  const isCompleted = explicitlyCompleted || Boolean(
     actualMatch &&
-    actualMatch.status !== 'live' && // A live match is NEVER completed, even if winner has a stale value
+    actualMatch.status !== 'live' && // Live unless authoritative completion signal arrived
     (actualMatch.isCompleted === true ||
       actualMatch.status === 'completed' ||
       actualMatch.status === 'resulted' ||
