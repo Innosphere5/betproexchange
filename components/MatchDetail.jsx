@@ -11,7 +11,6 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
   const [exposureData, setExposureData] = useState(null);
   const [tossExposure, setTossExposure] = useState(null);
   const [userRole, setUserRole] = useState(null);
-  const [prevOdds, setPrevOdds] = useState({});
   const [flash, setFlash] = useState({});
   const [activeTab, setActiveTab] = useState("ALL"); // "ALL" or "Toss"
   const [bottomTab, setBottomTab] = useState("scorecard"); // "tv" or "scorecard"
@@ -587,7 +586,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     const b = String(matchId || '').trim().toLowerCase();
     return a === b || a.replace(/^id/, '') === b.replace(/^id/, '');
   });
-  const actualMatch = {
+  const actualMatch = (rawMatch || fetchedMatch) ? {
     ...(rawMatch || {}),
     ...(fetchedMatch || {}),
     fancyMarkets: fetchedMatch?.fancyMarkets ?? rawMatch?.fancyMarkets ?? [],
@@ -597,7 +596,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     evenOddMarkets: fetchedMatch?.evenOddMarkets ?? rawMatch?.evenOddMarkets ?? [],
     tiedMatchMarket: fetchedMatch?.tiedMatchMarket ?? rawMatch?.tiedMatchMarket ?? null,
     score: { ...(rawMatch?.score || {}), ...(fetchedMatch?.score || {}) }
-  };
+  } : null;
 
   const explicitlyCompleted = Boolean(
     fetchedMatch &&
@@ -623,9 +622,11 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     return cleanR === cleanW || cleanR.includes(cleanW) || cleanW.includes(cleanR);
   };
 
-  const startTimeObj = actualMatch ? new Date(actualMatch.startTime) : new Date();
-  const formattedDate = actualMatch ? startTimeObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : "";
-  const formattedTime = actualMatch ? startTimeObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }).toLowerCase() : "";
+  const parsedStartMs = actualMatch?.startTime ? new Date(actualMatch.startTime).getTime() : NaN;
+  const hasValidStartTime = Number.isFinite(parsedStartMs);
+  const startTimeObj = hasValidStartTime ? new Date(parsedStartMs) : new Date();
+  const formattedDate = hasValidStartTime ? startTimeObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : "";
+  const formattedTime = hasValidStartTime ? startTimeObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }).toLowerCase() : "";
 
   // Today check for odds visibility
   const now = new Date();
@@ -776,7 +777,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
   // - Live notification banner always shows during its countdown
   const isTossVisible = (!isTossExpired && !tossAutoRemoved) || Boolean(tossLiveNotification);
 
-  const availableTabs = [
+  const availableTabs = useMemo(() => [
     'ALL',
     'Bookmaker',
     'BetFair-Fancy',
@@ -786,7 +787,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     'Even-Odd',
     'Others',
     'Score Card'
-  ];
+  ], [isTossVisible]);
 
   useEffect(() => {
     if (!availableTabs.includes(activeTab)) {
@@ -846,31 +847,37 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     }
   }, [actualMatch?.startTime, actualMatch?.lastUpdated]);
 
+  const prevOddsRef = useRef({});
+  const flashTimerRef = useRef(null);
+
   useEffect(() => {
-    if (actualMatch) {
-      const currentOdds = {
-        backA: actualMatch.backOddsA,
-        layA: actualMatch.layOddsA,
-        backB: actualMatch.backOddsB,
-        layB: actualMatch.layOddsB,
-        tossBackA: actualMatch.tossBackA,
-        tossLayA: actualMatch.tossLayA,
-        tossBackB: actualMatch.tossBackB,
-        tossLayB: actualMatch.tossLayB,
-      };
+    if (!actualMatch) return;
+    const currentOdds = {
+      backA: actualMatch.backOddsA,
+      layA: actualMatch.layOddsA,
+      backB: actualMatch.backOddsB,
+      layB: actualMatch.layOddsB,
+      tossBackA: actualMatch.tossBackA,
+      tossLayA: actualMatch.tossLayA,
+      tossBackB: actualMatch.tossBackB,
+      tossLayB: actualMatch.tossLayB,
+    };
 
-      const newFlash = {};
-      Object.keys(currentOdds).forEach(key => {
-        if (prevOdds[key] !== undefined && prevOdds[key] !== currentOdds[key]) {
-          newFlash[key] = true;
-        }
-      });
-
-      if (Object.keys(newFlash).length > 0) {
-        setFlash(prev => ({ ...prev, ...newFlash }));
-        setTimeout(() => setFlash({}), 300);
+    const newFlash = {};
+    Object.keys(currentOdds).forEach(key => {
+      if (prevOddsRef.current[key] !== undefined && prevOddsRef.current[key] !== currentOdds[key]) {
+        newFlash[key] = true;
       }
-      setPrevOdds(currentOdds);
+    });
+    prevOddsRef.current = currentOdds;
+
+    if (Object.keys(newFlash).length > 0) {
+      setFlash(prev => ({ ...prev, ...newFlash }));
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = setTimeout(() => {
+        flashTimerRef.current = null;
+        setFlash({});
+      }, 300);
     }
   }, [
     actualMatch?.lastUpdated || "",
@@ -883,6 +890,12 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     actualMatch?.tossLayA,
     actualMatch?.tossLayB
   ]);
+
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+    };
+  }, []);
 
   // ── Score staleness ticker ─────────────────────────────────────────────────
   // Updates every second so users can see exactly how old the displayed score is.
