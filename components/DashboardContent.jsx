@@ -31,24 +31,46 @@ export default function DashboardContent() {
   const { currentView, selectedMatchId, handleSelectMatch, handleSelectOutcome, betSelection, clearBetSelection, cricketMatches, completedResults } = useDashboard();
   const [activeCricketFilter, setActiveCricketFilter] = useState("ALL");
 
+  const normalizeMatchKey = (id) => String(id || '').trim().replace(/^id/i, '');
+
   const validCompletedResults = useMemo(() => {
     const nowMs = Date.now();
-    return (completedResults || []).filter((r) => {
-      if (!r) return false;
+    const byId = new Map();
+    for (const r of completedResults || []) {
+      if (!r) continue;
       const expMs = r.expiresAt
         ? new Date(r.expiresAt).getTime()
         : (r.completedAt ? new Date(r.completedAt).getTime() + 24 * 60 * 60 * 1000 : 0);
-      return expMs > nowMs;
-    });
+      if (expMs <= nowMs) continue;
+      const key = normalizeMatchKey(r.matchId || r.id) || String(r.matchId || r.id || '');
+      if (!key) continue;
+      if (!byId.has(key)) byId.set(key, r);
+    }
+    return Array.from(byId.values());
   }, [completedResults]);
+
+  const completedKeySet = useMemo(() => {
+    const s = new Set();
+    for (const r of validCompletedResults) {
+      const k = normalizeMatchKey(r.matchId || r.id);
+      if (k) s.add(k);
+    }
+    return s;
+  }, [validCompletedResults]);
 
   const filteredMatches = useMemo(() => {
     if (activeCricketFilter === "RESULTS") {
       return validCompletedResults;
     }
-    const activeOnly = (cricketMatches || []).filter(
-      m => m && m.status !== 'completed' && m.status !== 'resulted' && !m.winner && !m.isCompleted
-    );
+    const seen = new Set();
+    const activeOnly = [];
+    for (const m of cricketMatches || []) {
+      if (!m || m.status === 'completed' || m.status === 'resulted' || m.winner || m.isCompleted) continue;
+      const k = normalizeMatchKey(m.matchId || m.id);
+      if (!k || completedKeySet.has(k) || seen.has(k)) continue;
+      seen.add(k);
+      activeOnly.push(m);
+    }
     if (activeOnly.length === 0) return [];
     if (activeCricketFilter === "LIVE") {
       return activeOnly.filter(m => m.status === 'live');
@@ -96,7 +118,7 @@ export default function DashboardContent() {
       });
     }
     return activeOnly;
-  }, [cricketMatches, activeCricketFilter]);
+  }, [cricketMatches, activeCricketFilter, validCompletedResults, completedKeySet]);
 
   if (currentView === "match") {
     return (
@@ -120,14 +142,28 @@ export default function DashboardContent() {
   }
 
   const showRecentResults = (activeCricketFilter === "ALL" || activeCricketFilter === "RESULTS") && validCompletedResults.length > 0;
-  const matchRows = [
-    {
+  const matchRows = useMemo(() => {
+    const headerRow = {
       id: "cricket-header", sport: "cricket", isHeader: true, label: "Cricket",
       rightCols: ["Matched", "1", "X", "2"]
-    },
-    ...(activeCricketFilter === "RESULTS" ? [] : filteredMatches),
-    ...(showRecentResults ? validCompletedResults.map(r => ({ ...r, status: 'completed' })) : [])
-  ];
+    };
+    const combined = [
+      ...(activeCricketFilter === "RESULTS" ? [] : filteredMatches),
+      ...(showRecentResults ? validCompletedResults.map(r => ({ ...r, status: 'completed' })) : [])
+    ];
+    const seenKeys = new Set();
+    const deduped = [headerRow];
+    for (const row of combined) {
+      if (!row) continue;
+      const rawKey = String(row.matchId || row.id || '');
+      const normKey = normalizeMatchKey(rawKey) || rawKey;
+      if (!normKey || seenKeys.has(normKey) || seenKeys.has(rawKey)) continue;
+      seenKeys.add(normKey);
+      if (rawKey) seenKeys.add(rawKey);
+      deduped.push(row);
+    }
+    return deduped;
+  }, [activeCricketFilter, filteredMatches, showRecentResults, validCompletedResults]);
 
   return (
     <div className="flex flex-col pb-20 lg:pb-10 font-sans">

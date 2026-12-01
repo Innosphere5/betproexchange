@@ -55,7 +55,29 @@ const isMatchCompletedOrEnded = (m) =>
 
 const filterActiveMatches = (list) => {
   if (!Array.isArray(list)) return [];
-  return sortLiveFirst(list.filter(m => m && !isMatchCompletedOrEnded(m)));
+  const byId = new Map();
+  for (const m of list) {
+    if (!m || isMatchCompletedOrEnded(m)) continue;
+    const key = normalizeMatchIdKey(m.matchId || m.id);
+    if (!key) continue;
+    const existing = byId.get(key);
+    if (!existing) {
+      byId.set(key, m);
+      continue;
+    }
+    const mLive = m.status === 'live' ? 1 : 0;
+    const exLive = existing.status === 'live' ? 1 : 0;
+    const mUpdated = Number(m.lastUpdated) || 0;
+    const exUpdated = Number(existing.lastUpdated) || 0;
+    if (mLive > exLive || (mLive === exLive && (mUpdated >= exUpdated || (!existing.backOddsA && m.backOddsA)))) {
+      byId.set(key, {
+        ...existing,
+        ...m,
+        score: { ...(existing.score || {}), ...(m.score || {}) }
+      });
+    }
+  }
+  return sortLiveFirst(Array.from(byId.values()));
 };
 
 const sortLiveFirst = (list) => {
@@ -264,6 +286,10 @@ export default function DashboardLayout({ children }) {
 
       socket.on('bet_settled', (data) => {
         setNotification(data);
+        fetchWallet();
+      });
+
+      socket.on('open_bet_matched', () => {
         fetchWallet();
       });
 

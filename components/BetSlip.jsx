@@ -125,6 +125,9 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
           runner: selection.runner,
           stake: parseFloat(stake),
           odds: parseFloat(odds),
+          displayedOdds: selection?.price !== undefined ? parseFloat(selection.price) : parseFloat(odds),
+          orderMode: isOddsAltered ? 'OPEN' : 'MARKET',
+          isOpenBetOrder: isOddsAltered,
           isLive: selection.isLive || false,
           type: type, // Pass back or lay
           marketType: selection.marketType || 'match_odds'
@@ -186,8 +189,13 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
             </span>
           )}
           {isOddsAltered && (
-            <span className="bg-amber-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider" title="Odds differ from current market. Will be placed in Open Bets until market reaches this rate.">
-              Open Bet
+            <span
+              className="bg-amber-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider"
+              title={type === 'lay'
+                ? `Matches automatically when Lay rate is <= ${odds} (stays Open if rate is ${odds}+)`
+                : `Matches automatically when Back rate reaches >= ${odds}`}
+            >
+              Open Bet ({type === 'lay' ? `≤ ${odds}` : `≥ ${odds}`})
             </span>
           )}
         </div>

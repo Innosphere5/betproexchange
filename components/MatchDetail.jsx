@@ -379,11 +379,14 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       if (isSameMatch(data.matchId, matchId)) {
         lastSocketScoreAtRef.current = Date.now();
         const isDone = data.status === 'completed' || data.status === 'resulted' || Boolean(data.winner);
+        const explicitlyReopened = data.status === 'live' && !data.winner;
         setFetchedMatch(prev => ({
           ...(prev || {}),
           status: data.status || prev?.status || 'live',
-          winner: data.winner ?? prev?.winner,
-          isCompleted: isDone || Boolean(prev?.isCompleted),
+          winner: explicitlyReopened ? null : (data.winner ?? prev?.winner),
+          isCompleted: explicitlyReopened ? false : (isDone || Boolean(prev?.isCompleted)),
+          marketStatus: explicitlyReopened && prev?.marketStatus === 'CLOSED' ? 'OPEN' : prev?.marketStatus,
+          bookmakerMarketStatus: explicitlyReopened && prev?.bookmakerMarketStatus === 'CLOSED' ? 'OPEN' : prev?.bookmakerMarketStatus,
           tossWinner: data.tossWinner ?? prev?.tossWinner,
           tossDecision: data.tossDecision ?? prev?.tossDecision,
           score: {
@@ -532,6 +535,16 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       }
     };
 
+    const handleOpenBetMatched = (data) => {
+      if (isSameMatch(data?.matchId, matchId)) {
+        fetchBetsAndExposure();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('bet-placed'));
+          window.dispatchEvent(new Event('wallet-updated'));
+        }
+      }
+    };
+
     socket.on('market_odds_update', handleMarketOddsUpdate);
     socket.on('fancy_market_update', handleFancyUpdate);
     socket.on('betfair_fancy_market_update', handleBetfairFancyUpdate);
@@ -544,6 +557,8 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     socket.on('match_result', handleMatchSettled);
     socket.on('toss_odds_update', handleTossUpdate);
     socket.on('toss_settled', handleTossUpdate);
+    socket.on('open_bet_matched', handleOpenBetMatched);
+    socket.on('bet_placed', handleOpenBetMatched);
 
     return () => {
       if (typeof socket.emit === 'function') {
@@ -562,6 +577,8 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       socket.off('match_result', handleMatchSettled);
       socket.off('toss_odds_update', handleTossUpdate);
       socket.off('toss_settled', handleTossUpdate);
+      socket.off('open_bet_matched', handleOpenBetMatched);
+      socket.off('bet_placed', handleOpenBetMatched);
     };
   }, [socket, matchId]);
 
