@@ -120,27 +120,6 @@ export default function DashboardContent() {
     return activeOnly;
   }, [cricketMatches, activeCricketFilter, validCompletedResults, completedKeySet]);
 
-  if (currentView === "match") {
-    return (
-      <div className="flex flex-col lg:flex-row lg:h-full lg:overflow-hidden">
-        <div className="lg:flex-1 lg:overflow-y-auto no-scrollbar">
-          <MatchDetail
-            matchId={selectedMatchId}
-            onSelectOutcome={handleSelectOutcome}
-          />
-        </div>
-        <div className="w-full lg:w-[320px] xl:w-[380px] bg-[#eaedf1] lg:border-l border-gray-300 lg:overflow-y-auto no-scrollbar lg:pb-0">
-          <RightPanel
-            selection={betSelection}
-            clearSelection={clearBetSelection}
-            type={betSelection?.type}
-            matchId={selectedMatchId}
-          />
-        </div>
-      </div>
-    );
-  }
-
   const showRecentResults = (activeCricketFilter === "ALL" || activeCricketFilter === "RESULTS") && validCompletedResults.length > 0;
   const matchRows = useMemo(() => {
     const headerRow = {
@@ -164,6 +143,27 @@ export default function DashboardContent() {
     }
     return deduped;
   }, [activeCricketFilter, filteredMatches, showRecentResults, validCompletedResults]);
+
+  if (currentView === "match") {
+    return (
+      <div className="flex flex-col lg:flex-row lg:h-full lg:overflow-hidden">
+        <div className="lg:flex-1 lg:overflow-y-auto no-scrollbar">
+          <MatchDetail
+            matchId={selectedMatchId}
+            onSelectOutcome={handleSelectOutcome}
+          />
+        </div>
+        <div className="w-full lg:w-[320px] xl:w-[380px] bg-[#eaedf1] lg:border-l border-gray-300 lg:overflow-y-auto no-scrollbar lg:pb-0">
+          <RightPanel
+            selection={betSelection}
+            clearSelection={clearBetSelection}
+            type={betSelection?.type}
+            matchId={selectedMatchId}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col pb-20 lg:pb-10 font-sans">
