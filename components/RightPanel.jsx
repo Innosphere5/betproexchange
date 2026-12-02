@@ -41,14 +41,28 @@ export default function RightPanel({ selection, clearSelection, type, matchId })
     const fetchBets = async () => {
       try {
         const raw = localStorage.getItem("user_session");
-        const token = raw ? JSON.parse(raw).token : '';
+        const session = raw ? JSON.parse(raw) : {};
+        const token = session.token || '';
+        if (!token) {
+          setMatchedBets([]);
+          setOpenBets([]);
+          return;
+        }
         const res = await fetch(`${getApiUrl()}/api/matches/${matchId}/bets`, {
-          headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+          headers: { 'Authorization': `Bearer ${token}` }
         });
         if (res.ok) {
           const data = await res.json();
-          setMatchedBets(data.matchedBets || []);
-          setOpenBets(data.openBets || []);
+          const isAdminViewer = ['superadmin', 'admin', 'master', 'supermaster'].includes(session.role);
+          const selfName = String(session.username || '').trim().toLowerCase();
+          const filterForViewer = (list) => {
+            if (!Array.isArray(list)) return [];
+            if (isAdminViewer) return list;
+            if (!selfName) return [];
+            return list.filter(b => String(b?.better || '').trim().toLowerCase() === selfName);
+          };
+          setMatchedBets(filterForViewer(data.matchedBets));
+          setOpenBets(filterForViewer(data.openBets));
         }
       } catch (err) {}
     };

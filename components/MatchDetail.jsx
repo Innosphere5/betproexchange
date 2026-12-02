@@ -33,8 +33,11 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     openBets: [],
     exposure: {},
     userExposure: {},
-    adminExposure: {}
+    adminExposure: {},
+    tossExposure: {},
+    exposureByMarket: {}
   });
+  const [sessionUsername, setSessionUsername] = useState("");
   const [isFullBetListOpen, setIsFullBetListOpen] = useState(false);
   const [betListFilter, setBetListFilter] = useState("");
 
@@ -44,6 +47,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       try {
         const session = JSON.parse(raw);
         setUserRole(session.role);
+        setSessionUsername(session.username || "");
       } catch (e) { }
     }
   }, []);
@@ -55,9 +59,22 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     if (!matchId) return;
     try {
       const raw = localStorage.getItem("user_session");
-      const token = raw ? JSON.parse(raw).token : '';
+      const parsed = raw ? JSON.parse(raw) : {};
+      const token = parsed.token || '';
+      if (!token) {
+        setBetsData({
+          matchedBets: [],
+          openBets: [],
+          exposure: {},
+          userExposure: {},
+          adminExposure: {},
+          tossExposure: {},
+          exposureByMarket: {}
+        });
+        return;
+      }
       const res = await fetch(`${getApiUrl()}/api/matches/${matchId}/bets`, {
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+        headers: { 'Authorization': `Bearer ${token}` }
       });
       if (res.ok) {
         const data = await res.json();
@@ -120,53 +137,83 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     return () => clearInterval(interval);
   }, [matchId, isAdmin]);
 
-  // Helper to retrieve exposure for any runner (Feature 1)
-  const getRunnerExposure = (runnerName) => {
+  // Helper to retrieve exposure strictly isolated per market (Match Odds vs Bookmaker vs Toss)
+  const getRunnerExposure = (runnerName, marketType = null) => {
     if (!runnerName) return 0;
     const norm = runnerName.trim().toLowerCase();
-    const tossNorm = norm.replace(/\s+to win the toss$/i, '').trim();
+    const resolvedType = marketType || (
+      norm.includes('to win the toss')
+        ? 'toss'
+        : norm.endsWith('_bm')
+          ? 'bookmaker'
+          : norm.startsWith('tied_')
+            ? 'tied_match'
+            : null
+    );
 
-    // For admin / hierarchy viewers, prioritize admin parent share exposure
-    if (isAdmin) {
-      const sources = [betsData?.adminExposure, betsData?.exposure, exposureData?.exposure, tossExposure];
-      for (const src of sources) {
-        if (!src) continue;
-        if (src[runnerName] !== undefined && src[runnerName] !== 0) return src[runnerName];
-        for (const [k, v] of Object.entries(src)) {
-          const kNorm = k.trim().toLowerCase();
-          if ((kNorm === norm || kNorm === tossNorm || kNorm.replace(/\s+to win the toss$/i, '').trim() === tossNorm) && v !== 0) return v;
+    const matchKeyForMarket = (kNorm) => {
+      if (resolvedType === 'toss') {
+        return kNorm === norm && kNorm.includes('to win the toss');
+      }
+      if (resolvedType === 'bookmaker') {
+        return kNorm === norm && kNorm.endsWith('_bm');
+      }
+      if (resolvedType === 'match_odds') {
+        if (kNorm.includes('to win the toss') || kNorm.endsWith('_bm') || kNorm.startsWith('tied_') || kNorm.startsWith('digit_')) {
+          return false;
         }
+        return kNorm === norm;
+      }
+      return kNorm === norm;
+    };
+
+    const readFromMap = (src) => {
+      if (!src || typeof src !== 'object') return undefined;
+      if (Object.prototype.hasOwnProperty.call(src, runnerName) && src[runnerName] !== undefined && src[runnerName] !== null) {
+        const kNorm = runnerName.trim().toLowerCase();
+        if (matchKeyForMarket(kNorm)) return src[runnerName];
+      }
+      for (const [k, v] of Object.entries(src)) {
+        if (v === undefined || v === null) continue;
+        const kNorm = k.trim().toLowerCase();
+        if (matchKeyForMarket(kNorm)) return v;
+      }
+      return undefined;
+    };
+
+    // 1. Prefer isolated market exposure map returned by /api/matches/:id/bets
+    if (resolvedType && betsData?.exposureByMarket?.[resolvedType]) {
+      const marketVal = readFromMap(betsData.exposureByMarket[resolvedType]);
+      if (marketVal !== undefined) return marketVal;
+      return 0;
+    }
+
+    // 2. Legacy / fallback sources (strictly respecting exact market keys, never stripping "To Win The Toss")
+    if (resolvedType === 'toss') {
+      const tossSources = isAdmin
+        ? [betsData?.tossExposure, tossExposure, betsData?.adminExposure, betsData?.exposure, exposureData?.exposure]
+        : [betsData?.tossExposure, betsData?.userExposure, betsData?.exposure];
+      for (const src of tossSources) {
+        const val = readFromMap(src);
+        if (val !== undefined) return val;
       }
       return 0;
     }
 
-    // For regular bettor accounts:
-    if (betsData?.userExposure) {
-      if (betsData.userExposure[runnerName] !== undefined && betsData.userExposure[runnerName] !== 0) {
-        return betsData.userExposure[runnerName];
-      }
-      for (const [k, v] of Object.entries(betsData.userExposure)) {
-        const kNorm = k.trim().toLowerCase();
-        if ((kNorm === norm || kNorm === tossNorm || kNorm.replace(/\s+to win the toss$/i, '').trim() === tossNorm) && v !== 0) return v;
-      }
-    }
-
-    if (betsData?.exposure) {
-      if (betsData.exposure[runnerName] !== undefined && betsData.exposure[runnerName] !== 0) {
-        return betsData.exposure[runnerName];
-      }
-      for (const [k, v] of Object.entries(betsData.exposure)) {
-        const kNorm = k.trim().toLowerCase();
-        if ((kNorm === norm || kNorm === tossNorm || kNorm.replace(/\s+to win the toss$/i, '').trim() === tossNorm) && v !== 0) return v;
-      }
+    const sources = isAdmin
+      ? [betsData?.adminExposure, betsData?.exposure, exposureData?.exposure]
+      : [betsData?.userExposure, betsData?.exposure];
+    for (const src of sources) {
+      const val = readFromMap(src);
+      if (val !== undefined) return val;
     }
 
     return 0;
   };
 
   // Helper to render formatted green/red Profit/Loss under team name (Feature 1, Image 1)
-  const renderRunnerExposure = (runnerName) => {
-    const exp = getRunnerExposure(runnerName);
+  const renderRunnerExposure = (runnerName, marketType = null) => {
+    const exp = getRunnerExposure(runnerName, marketType);
     if (exp === 0 || exp === undefined || isNaN(exp)) return null;
 
     const isNegative = exp < 0;
@@ -1298,7 +1345,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                         <span>{runner.name}</span>
                       </div>
                       {/* Feature 1: Accurate Profit/Loss in green/red directly under team name */}
-                      {renderRunnerExposure(runner.name)}
+                      {renderRunnerExposure(runner.name, 'match_odds')}
                     </div>
                     {isCompleted ? (
                       <div className="flex w-32 sm:w-[336px] shrink-0">
@@ -1433,7 +1480,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                       <div className="font-bold text-[#1c3246] text-[13px] leading-tight flex items-center gap-1.5">
                         <span>{runner.name}</span>
                       </div>
-                      {renderRunnerExposure(`${runner.name}_bm`)}
+                      {renderRunnerExposure(`${runner.name}_bm`, 'bookmaker')}
                     </div>
                     {isCompleted ? (
                       <div className="flex w-32 sm:w-[336px] shrink-0">
@@ -1624,7 +1671,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                           </span>
                         )}
                       </div>
-                      {renderRunnerExposure(runner.name)}
+                      {renderRunnerExposure(runner.name, 'toss')}
                     </div>
                     {isTossClosed ? (
                       <div className="flex w-32 shrink-0">
@@ -1869,7 +1916,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                   <div key={rIdx} className="flex items-stretch hover:bg-gray-50 transition-colors">
                     <div className="flex-1 flex flex-col justify-center px-3 py-2.5 min-w-[90px]">
                       <span className="font-bold text-[#1c3246] text-[14px]">{runner.name}</span>
-                      {renderRunnerExposure(`tied_${runner.name.toLowerCase()}`)}
+                      {renderRunnerExposure(`tied_${runner.name.toLowerCase()}`, 'tied_match')}
                     </div>
                     <div className="flex shrink-0">
                       {Array.from({ length: 3 }).map((_, slotIdx) => {
@@ -2174,158 +2221,163 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       )}
 
       {/* 6. FEATURE 2: BPEXCH OPEN BETS & MATCHED BETS SECTIONS (Image 2) */}
-      <div className="order-4 px-2 mt-3 flex flex-col gap-2">
-        {/* Open Bets */}
-        <CollapsibleMarketSection title={`Open Bets (${betsData.openBets?.length || 0})`}>
-          <div className="bg-gray-100 flex items-center px-3 py-2 text-[11px] font-black text-gray-500 border-b border-gray-200 uppercase tracking-tight">
-            <div className="flex-[3]">Runner</div>
-            <div className="w-16 text-center">Price</div>
-            <div className="w-20 text-right">Size</div>
-            <div className="w-20 text-center">Better</div>
-            <div className="w-20 text-right">Master</div>
-          </div>
-          {(!betsData.openBets || betsData.openBets.length === 0) ? (
-            <div className="py-6 bg-white flex items-center justify-center text-[12px] text-gray-400 italic">
-              No open bets
-            </div>
-          ) : (
-            <div className="divide-y divide-gray-100 bg-white">
-              {betsData.openBets.map((b, idx) => (
-                <div
-                  key={idx}
-                  className={`flex items-center px-3 py-2 text-[12px] font-semibold transition-colors ${b.type === 'lay' ? 'bg-[#f8c9d4]/40 hover:bg-[#f8c9d4]/60' : 'bg-[#bbd9f9]/40 hover:bg-[#bbd9f9]/60'
-                    }`}
-                >
-                  <div className="flex-[3] font-bold text-[#1c3246] truncate">{b.runner}</div>
-                  <div className="w-16 text-center text-gray-800 font-bold">{b.price}</div>
-                  <div className="w-20 text-right text-gray-800 font-bold">{Number(b.size).toLocaleString()}</div>
-                  <div className="w-20 text-center text-gray-700 truncate">{b.better}</div>
-                  <div className="w-20 text-right text-gray-700 truncate">{b.master}</div>
+      {(() => {
+        const canSeeBetList = (b) => {
+          if (isAdmin) return true;
+          if (!sessionUsername) return false;
+          return String(b?.better || '').trim().toLowerCase() === sessionUsername.trim().toLowerCase();
+        };
+        const scopedOpenBets = (betsData.openBets || []).filter(canSeeBetList);
+        const scopedMatchedBets = (betsData.matchedBets || []).filter(canSeeBetList);
+        const filteredMatchedBets = scopedMatchedBets.filter(b =>
+          !betListFilter ||
+          b.runner?.toLowerCase().includes(betListFilter.toLowerCase()) ||
+          b.better?.toLowerCase().includes(betListFilter.toLowerCase()) ||
+          b.master?.toLowerCase().includes(betListFilter.toLowerCase())
+        );
+
+        return (
+          <>
+            <div className="order-4 px-2 mt-3 flex flex-col gap-2">
+              {/* Open Bets */}
+              <CollapsibleMarketSection title={`Open Bets (${scopedOpenBets.length})`}>
+                <div className="bg-gray-100 flex items-center px-3 py-2 text-[11px] font-black text-gray-500 border-b border-gray-200 uppercase tracking-tight">
+                  <div className="flex-[3]">Runner</div>
+                  <div className="w-16 text-center">Price</div>
+                  <div className="w-20 text-right">Size</div>
+                  <div className="w-20 text-center">Better</div>
+                  <div className="w-20 text-right">Master</div>
                 </div>
-              ))}
-            </div>
-          )}
-        </CollapsibleMarketSection>
+                {scopedOpenBets.length === 0 ? (
+                  <div className="py-6 bg-white flex items-center justify-center text-[12px] text-gray-400 italic">
+                    No open bets
+                  </div>
+                ) : (
+                  <div className="divide-y divide-gray-100 bg-white">
+                    {scopedOpenBets.map((b, idx) => (
+                      <div
+                        key={b.id || idx}
+                        className={`flex items-center px-3 py-2 text-[12px] font-semibold transition-colors ${b.type === 'lay' ? 'bg-[#f8c9d4]/40 hover:bg-[#f8c9d4]/60' : 'bg-[#bbd9f9]/40 hover:bg-[#bbd9f9]/60'
+                          }`}
+                      >
+                        <div className="flex-[3] font-bold text-[#1c3246] truncate">{b.runner}</div>
+                        <div className="w-16 text-center text-gray-800 font-bold">{b.price}</div>
+                        <div className="w-20 text-right text-gray-800 font-bold">{Number(b.size).toLocaleString()}</div>
+                        <div className="w-20 text-center text-gray-700 truncate">{b.better}</div>
+                        <div className="w-20 text-right text-gray-700 truncate">{b.master}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CollapsibleMarketSection>
 
-        {/* Matched Bets with [Full Bet List] Button matching Image 2 */}
-        <CollapsibleMarketSection
-          title={`Matched Bets (${betsData.matchedBets?.length || 0})`}
-          rightAction={
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsFullBetListOpen(true);
-              }}
-              className="bg-[#009866] hover:bg-[#007f55] text-white text-[11px] font-black uppercase px-3 py-1 rounded shadow-sm transition-all active:scale-95"
-            >
-              Full Bet List
-            </button>
-          }
-        >
-          <div className="bg-gray-100 flex items-center px-3 py-2 text-[11px] font-black text-gray-500 border-b border-gray-200 uppercase tracking-tight">
-            <div className="flex-[3]">Runner</div>
-            <div className="w-16 text-center">Price</div>
-            <div className="w-20 text-right">Size</div>
-            <div className="w-20 text-center">Better</div>
-            <div className="w-20 text-right">Master</div>
-          </div>
-          {(!betsData.matchedBets || betsData.matchedBets.length === 0) ? (
-            <div className="py-6 bg-white flex items-center justify-center text-[12px] text-gray-400 italic">
-              No matched bets
-            </div>
-          ) : (
-            <div className="divide-y divide-gray-100 bg-white">
-              {betsData.matchedBets.map((b, idx) => (
-                <div
-                  key={idx}
-                  className={`flex items-center px-3 py-2 text-[12px] font-semibold transition-colors ${b.type === 'lay' ? 'bg-[#f8c9d4]/40 hover:bg-[#f8c9d4]/60' : 'bg-[#bbd9f9]/40 hover:bg-[#bbd9f9]/60'
-                    }`}
-                >
-                  <div className="flex-[3] font-bold text-[#1c3246] truncate">{b.runner}</div>
-                  <div className="w-16 text-center text-gray-800 font-bold">{b.price}</div>
-                  <div className="w-20 text-right text-gray-800 font-bold">{Number(b.size).toLocaleString()}</div>
-                  <div className="w-20 text-center text-gray-700 truncate">{b.better}</div>
-                  <div className="w-20 text-right text-gray-700 truncate">{b.master}</div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CollapsibleMarketSection>
-
-        {/* Related Events */}
-        <CollapsibleMarketSection title="Related Events">
-          <div className="p-3 bg-white text-[11px] text-gray-400 italic text-center">
-            No related events
-          </div>
-        </CollapsibleMarketSection>
-      </div>
-
-      {/* FOOTER: "Welcome to Exchange." matching Image 2 */}
-      <div className="order-5 mt-6 border-t border-gray-200 pt-4 pb-12 px-3 text-center lg:text-left">
-        <p className="text-[12px] font-bold text-gray-700 tracking-tight">Welcome to Exchange.</p>
-      </div>
-
-      {/* 8. FULL BET LIST MODAL */}
-      {isFullBetListOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200 font-sans">
-          <div className="bg-white rounded-sm shadow-2xl max-w-4xl w-full max-h-[85vh] flex flex-col overflow-hidden border border-gray-300">
-            {/* Modal Header */}
-            <div className="bg-[#243f55] text-white px-4 py-3 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-[14px] font-black uppercase tracking-wider">
-                  Matched Bets List ({betsData.matchedBets?.length || 0})
-                </span>
-              </div>
-              <button
-                onClick={() => setIsFullBetListOpen(false)}
-                className="text-white/80 hover:text-white p-1 rounded-sm transition-colors"
+              {/* Matched Bets with [Full Bet List] Button matching Image 2 */}
+              <CollapsibleMarketSection
+                title={`Matched Bets (${scopedMatchedBets.length})`}
+                rightAction={
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsFullBetListOpen(true);
+                    }}
+                    className="bg-[#009866] hover:bg-[#007f55] text-white text-[11px] font-black uppercase px-3 py-1 rounded shadow-sm transition-all active:scale-95"
+                  >
+                    Full Bet List
+                  </button>
+                }
               >
-                <X size={18} />
-              </button>
+                <div className="bg-gray-100 flex items-center px-3 py-2 text-[11px] font-black text-gray-500 border-b border-gray-200 uppercase tracking-tight">
+                  <div className="flex-[3]">Runner</div>
+                  <div className="w-16 text-center">Price</div>
+                  <div className="w-20 text-right">Size</div>
+                  <div className="w-20 text-center">Better</div>
+                  <div className="w-20 text-right">Master</div>
+                </div>
+                {scopedMatchedBets.length === 0 ? (
+                  <div className="py-6 bg-white flex items-center justify-center text-[12px] text-gray-400 italic">
+                    No matched bets
+                  </div>
+                ) : (
+                  <div className="divide-y divide-gray-100 bg-white">
+                    {scopedMatchedBets.map((b, idx) => (
+                      <div
+                        key={b.id || idx}
+                        className={`flex items-center px-3 py-2 text-[12px] font-semibold transition-colors ${b.type === 'lay' ? 'bg-[#f8c9d4]/40 hover:bg-[#f8c9d4]/60' : 'bg-[#bbd9f9]/40 hover:bg-[#bbd9f9]/60'
+                          }`}
+                      >
+                        <div className="flex-[3] font-bold text-[#1c3246] truncate">{b.runner}</div>
+                        <div className="w-16 text-center text-gray-800 font-bold">{b.price}</div>
+                        <div className="w-20 text-right text-gray-800 font-bold">{Number(b.size).toLocaleString()}</div>
+                        <div className="w-20 text-center text-gray-700 truncate">{b.better}</div>
+                        <div className="w-20 text-right text-gray-700 truncate">{b.master}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CollapsibleMarketSection>
+
+              {/* Related Events */}
+              <CollapsibleMarketSection title="Related Events">
+                <div className="p-3 bg-white text-[11px] text-gray-400 italic text-center">
+                  No related events
+                </div>
+              </CollapsibleMarketSection>
             </div>
 
-            {/* Search filter bar */}
-            <div className="p-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between gap-4">
-              <input
-                type="text"
-                value={betListFilter}
-                onChange={(e) => setBetListFilter(e.target.value)}
-                placeholder="Search by runner, better, or master..."
-                className="flex-1 bg-white border border-gray-300 px-3 py-1.5 rounded text-xs font-semibold text-gray-800 focus:outline-none focus:ring-1 focus:ring-[#009866]"
-              />
-              <span className="text-xs text-gray-500 font-bold">
-                Showing {betsData.matchedBets.filter(b =>
-                  !betListFilter ||
-                  b.runner?.toLowerCase().includes(betListFilter.toLowerCase()) ||
-                  b.better?.toLowerCase().includes(betListFilter.toLowerCase()) ||
-                  b.master?.toLowerCase().includes(betListFilter.toLowerCase())
-                ).length} of {betsData.matchedBets?.length || 0}
-              </span>
+            {/* FOOTER: "Welcome to Exchange." matching Image 2 */}
+            <div className="order-5 mt-6 border-t border-gray-200 pt-4 pb-12 px-3 text-center lg:text-left">
+              <p className="text-[12px] font-bold text-gray-700 tracking-tight">Welcome to Exchange.</p>
             </div>
 
-            {/* Modal Table Content */}
-            <div className="overflow-x-auto flex-1 overflow-y-auto no-scrollbar">
-              <table className="w-full text-left text-[12px] border-collapse">
-                <thead className="bg-gray-100 text-gray-700 font-black uppercase tracking-wider text-[11px] sticky top-0 z-10 border-b border-gray-200">
-                  <tr>
-                    <th className="px-3 py-2.5">Runner</th>
-                    <th className="px-3 py-2.5 text-center">Type</th>
-                    <th className="px-3 py-2.5 text-center">Price</th>
-                    <th className="px-3 py-2.5 text-right">Size</th>
-                    <th className="px-3 py-2.5 text-center">Better</th>
-                    <th className="px-3 py-2.5 text-center">Master</th>
-                    <th className="px-3 py-2.5 text-right">Time</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {betsData.matchedBets
-                    .filter(b =>
-                      !betListFilter ||
-                      b.runner?.toLowerCase().includes(betListFilter.toLowerCase()) ||
-                      b.better?.toLowerCase().includes(betListFilter.toLowerCase()) ||
-                      b.master?.toLowerCase().includes(betListFilter.toLowerCase())
-                    )
-                    .map((b, idx) => (
+            {/* 8. FULL BET LIST MODAL */}
+            {isFullBetListOpen && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200 font-sans">
+                <div className="bg-white rounded-sm shadow-2xl max-w-4xl w-full max-h-[85vh] flex flex-col overflow-hidden border border-gray-300">
+                  {/* Modal Header */}
+                  <div className="bg-[#243f55] text-white px-4 py-3 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[14px] font-black uppercase tracking-wider">
+                        Matched Bets List ({scopedMatchedBets.length})
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => setIsFullBetListOpen(false)}
+                      className="text-white/80 hover:text-white p-1 rounded-sm transition-colors"
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+
+                  {/* Search filter bar */}
+                  <div className="p-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between gap-4">
+                    <input
+                      type="text"
+                      value={betListFilter}
+                      onChange={(e) => setBetListFilter(e.target.value)}
+                      placeholder="Search by runner, better, or master..."
+                      className="flex-1 bg-white border border-gray-300 px-3 py-1.5 rounded text-xs font-semibold text-gray-800 focus:outline-none focus:ring-1 focus:ring-[#009866]"
+                    />
+                    <span className="text-xs text-gray-500 font-bold">
+                      Showing {filteredMatchedBets.length} of {scopedMatchedBets.length}
+                    </span>
+                  </div>
+
+                  {/* Modal Table Content */}
+                  <div className="overflow-x-auto flex-1 overflow-y-auto no-scrollbar">
+                    <table className="w-full text-left text-[12px] border-collapse">
+                      <thead className="bg-gray-100 text-gray-700 font-black uppercase tracking-wider text-[11px] sticky top-0 z-10 border-b border-gray-200">
+                        <tr>
+                          <th className="px-3 py-2.5">Runner</th>
+                          <th className="px-3 py-2.5 text-center">Type</th>
+                          <th className="px-3 py-2.5 text-center">Price</th>
+                          <th className="px-3 py-2.5 text-right">Size</th>
+                          <th className="px-3 py-2.5 text-center">Better</th>
+                          <th className="px-3 py-2.5 text-center">Master</th>
+                          <th className="px-3 py-2.5 text-right">Time</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {filteredMatchedBets.map((b, idx) => (
                       <tr
                         key={idx}
                         className={`transition-colors ${b.type === 'lay' ? 'bg-[#f8c9d4]/30 hover:bg-[#f8c9d4]/50' : 'bg-[#bbd9f9]/30 hover:bg-[#bbd9f9]/50'
@@ -2362,6 +2414,9 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
           </div>
         </div>
       )}
+          </>
+        );
+      })()}
 
     </div>
   );

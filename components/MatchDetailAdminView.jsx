@@ -576,11 +576,20 @@ export default function MatchDetailAdminView({
     };
   }, [matchData?.score]);
 
-  // ── Retrieve Runner Net Exposure Based on Parent Share Logic ─────────────
+  // ── Retrieve Runner Net Exposure Strictly Isolated Per Market ─────────────
   const getRunnerExposure = useCallback(
     (runnerName, marketType = null) => {
       if (!runnerName) return 0;
       const norm = runnerName.trim().toLowerCase();
+      const resolvedType = marketType || (
+        norm.includes('to win the toss')
+          ? 'toss'
+          : norm.endsWith('_bm')
+            ? 'bookmaker'
+            : norm.startsWith('tied_')
+              ? 'tied_match'
+              : null
+      );
 
       // 1. Direct from Current Position (Authoritative Parent Share)
       const cpItems = currentPositionList.filter(
@@ -590,28 +599,56 @@ export default function MatchDetailAdminView({
       );
 
       for (const item of cpItems) {
-        if (marketType && item.marketType && item.marketType !== marketType) continue;
-        if (item.name && item.name.trim().toLowerCase() === norm) {
-          return item.amount != null ? item.amount : 0;
+        if (resolvedType && item.marketType && item.marketType !== resolvedType) continue;
+        const itemNorm = String(item.name || '').trim().toLowerCase();
+        if (!itemNorm) continue;
+        if (resolvedType === 'toss') {
+          if (itemNorm === norm || (item.marketType === 'toss' && norm.startsWith(`${itemNorm} to win the toss`))) {
+            return item.amount != null ? item.amount : 0;
+          }
+          continue;
         }
-        if (
-          item.name &&
-          (item.name.toLowerCase().includes(norm) || norm.includes(item.name.toLowerCase()))
-        ) {
+        if (resolvedType === 'bookmaker') {
+          if (itemNorm === norm || `${itemNorm}_bm` === norm) {
+            return item.amount != null ? item.amount : 0;
+          }
+          continue;
+        }
+        if (resolvedType === 'match_odds') {
+          if (itemNorm === norm && !itemNorm.includes('to win the toss') && !itemNorm.endsWith('_bm')) {
+            return item.amount != null ? item.amount : 0;
+          }
+          continue;
+        }
+        if (itemNorm === norm) {
           return item.amount != null ? item.amount : 0;
         }
       }
 
-      // 2. From exposure endpoints
+      // 2. From exposure endpoints (prefer market-isolated exposureByMarket when present)
+      if (resolvedType && betsData?.exposureByMarket?.[resolvedType]) {
+        const marketMap = betsData.exposureByMarket[resolvedType];
+        if (marketMap[runnerName] !== undefined && marketMap[runnerName] !== null) {
+          return marketMap[runnerName];
+        }
+        for (const [k, v] of Object.entries(marketMap)) {
+          if (k.trim().toLowerCase() === norm && v !== undefined && v !== null) return v;
+        }
+        return 0;
+      }
+
       const sources = [betsData?.adminExposure, betsData?.exposure, adminExposureData?.exposure];
-      const testKeys = [
-        runnerName,
-        norm,
-        `${runnerName}_bm`,
-        `${runnerName} To Win The Toss`,
-        `tied_${norm}`,
-        `digit_${runnerName}`
-      ];
+      const testKeys = resolvedType === 'toss'
+        ? [runnerName, norm]
+        : resolvedType === 'bookmaker'
+          ? [runnerName, `${runnerName}_bm`, norm, `${norm}_bm`]
+          : resolvedType === 'match_odds'
+            ? [runnerName, norm]
+            : resolvedType === 'tied_match'
+              ? [runnerName, norm, `tied_${norm}`]
+              : resolvedType === 'figure'
+                ? [runnerName, `digit_${runnerName}`]
+                : [runnerName, norm];
 
       for (const src of sources) {
         if (!src) continue;
@@ -619,8 +656,11 @@ export default function MatchDetailAdminView({
           if (src[k] !== undefined && src[k] !== 0) return src[k];
         }
         for (const [k, v] of Object.entries(src)) {
-          if (k.trim().toLowerCase() === norm && v !== 0) return v;
-          if (k.trim().toLowerCase() === `${norm}_bm` && v !== 0) return v;
+          const kNorm = k.trim().toLowerCase();
+          if (resolvedType === 'match_odds' && (kNorm.includes('to win the toss') || kNorm.endsWith('_bm'))) continue;
+          if (resolvedType === 'toss' && !kNorm.includes('to win the toss')) continue;
+          if (resolvedType === 'bookmaker' && !kNorm.endsWith('_bm')) continue;
+          if ((kNorm === norm || (resolvedType === 'bookmaker' && kNorm === `${norm}_bm`)) && v !== 0) return v;
         }
       }
 
@@ -2235,7 +2275,7 @@ export default function MatchDetailAdminView({
                     <div key={rIdx} className="flex items-stretch hover:bg-gray-50 transition-colors">
                       <div className="flex-1 flex flex-col justify-center px-3 py-2.5">
                         <span className="font-bold text-[#1c3246] text-[13px]">{runner.name}</span>
-                        {renderRunnerExposure(`tied_${runner.name.toLowerCase()}`)}
+                        {renderRunnerExposure(`tied_${runner.name.toLowerCase()}`, 'tied_match')}
                       </div>
                       <div className="flex w-40 shrink-0">
                         <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#bbd9f9] border-r border-white/40">
