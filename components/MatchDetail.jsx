@@ -1201,7 +1201,11 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
           const target = sc.target || 0;
           const remRuns = sc.remRuns || (target > 0 ? Math.max(0, target - Number(runs)) : 0);
           const remBalls = sc.remBalls || 0;
-          const thisOverList = Array.isArray(sc.thisOver) && sc.thisOver.length > 0 ? sc.thisOver : [];
+          const rawThisOver = Array.isArray(sc.thisOver) && sc.thisOver.length > 0 ? sc.thisOver : [];
+          const thisOverList = rawThisOver
+            .map(b => String(b ?? '').trim().replace(/^(\d+)B$/i, '$1'))
+            .filter(Boolean)
+            .slice(-6);
           const thisOverStr = thisOverList.join(' ');
           const tossBannerText = formatTossBannerText(
             actualMatch?.tossWinner ?? sc?.tossWinner,
@@ -1970,16 +1974,15 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
         </div>
       )}
 
-      {/* 6. FIGURE MARKET SECTION (0-9 Digit Grid) */}
+      {/* 6. FIGURE MARKET SECTION (0-9 Digit Grid — universal rate 8.85, never suspended) */}
       {(activeTab === 'ALL' || activeTab === 'Figure') && actualMatch.status !== 'completed' && actualMatch.figureMarkets && actualMatch.figureMarkets.length > 0 && (
         actualMatch.figureMarkets.map((figureMarket, fmIdx) => {
-          const isFigureOpen = figureMarket.status === 'OPEN' && (figureMarket.digits || []).some(d => d.status === 'OPEN');
           return (
             <div key={fmIdx} className="order-2 flex flex-col px-2 mb-2">
               <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden">
                 <div className="bg-[#5d7d9a] text-white h-10 flex items-center px-3">
                   <div className="flex items-center gap-2.5">
-                    <div className={`w-5 h-5 ${isFigureOpen ? 'bg-[#00c766] animate-pulse' : 'bg-gray-400'} rounded-full flex items-center justify-center shrink-0 shadow-sm`}>
+                    <div className="w-5 h-5 bg-[#00c766] animate-pulse rounded-full flex items-center justify-center shrink-0 shadow-sm">
                       <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
                     </div>
                     <span className="text-[13px] font-black uppercase tracking-wider flex items-center gap-1.5">
@@ -1991,27 +1994,19 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
                 {/* Digit Grid - 5 per row */}
                 <div className="relative p-4 bg-white">
-                  {figureMarket.status === 'SUSPENDED' && (
-                    <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] z-10 flex items-center justify-center">
-                      <div className="bg-[#1c3246] text-white px-6 py-2 rounded-full font-black text-xs tracking-widest shadow-2xl animate-pulse">
-                        SUSPENDED
-                      </div>
-                    </div>
-                  )}
                   {/* Row 1: Digits 0-4 */}
                   <div className="flex justify-center -space-x-[1px] mb-1.5">
                     {(figureMarket.digits || []).filter(d => d.digit >= 0 && d.digit <= 4).map((d) => (
                       <button
                         key={d.digit}
-                        disabled={d.status === 'SUSPENDED' || figureMarket.status === 'SUSPENDED'}
-                        onClick={() => onSelectOutcome(`${figureMarket.name} - Digit ${d.digit}`, d.odds, 'back', actualMatch.status === 'live', 'figure')}
-                        className="w-12 sm:w-14 border border-black cursor-pointer hover:opacity-90 active:scale-95 transition-all shadow-xs disabled:opacity-50 disabled:pointer-events-none overflow-hidden"
+                        onClick={() => onSelectOutcome(`${figureMarket.name} - Digit ${d.digit}`, 8.85, 'back', actualMatch.status === 'live', 'figure')}
+                        className="w-12 sm:w-14 border border-black cursor-pointer hover:opacity-90 active:scale-95 transition-all shadow-xs overflow-hidden"
                       >
                         <div className="h-8 bg-[#bfe2f7] border-b border-black flex items-center justify-center text-[16px] font-black text-black">
                           {d.digit}
                         </div>
                         <div className="h-6 bg-white flex items-center justify-center text-[12px] font-black text-[#1c3246]">
-                          {d.odds}
+                          8.85
                         </div>
                         {renderDigitExposure(figureMarket.name, d.digit)}
                       </button>
@@ -2022,15 +2017,14 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                     {(figureMarket.digits || []).filter(d => d.digit >= 5 && d.digit <= 9).map((d) => (
                       <button
                         key={d.digit}
-                        disabled={d.status === 'SUSPENDED' || figureMarket.status === 'SUSPENDED'}
-                        onClick={() => onSelectOutcome(`${figureMarket.name} - Digit ${d.digit}`, d.odds, 'back', actualMatch.status === 'live', 'figure')}
-                        className="w-12 sm:w-14 border border-black cursor-pointer hover:opacity-90 active:scale-95 transition-all shadow-xs disabled:opacity-50 disabled:pointer-events-none overflow-hidden"
+                        onClick={() => onSelectOutcome(`${figureMarket.name} - Digit ${d.digit}`, 8.85, 'back', actualMatch.status === 'live', 'figure')}
+                        className="w-12 sm:w-14 border border-black cursor-pointer hover:opacity-90 active:scale-95 transition-all shadow-xs overflow-hidden"
                       >
                         <div className="h-8 bg-[#bfe2f7] border-b border-black flex items-center justify-center text-[16px] font-black text-black">
                           {d.digit}
                         </div>
                         <div className="h-6 bg-white flex items-center justify-center text-[12px] font-black text-[#1c3246]">
-                          {d.odds}
+                          8.85
                         </div>
                         {renderDigitExposure(figureMarket.name, d.digit)}
                       </button>

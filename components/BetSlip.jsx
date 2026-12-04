@@ -80,7 +80,7 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
     const isLineMarket = selection?.marketType === 'betfair_fancy';
     const next = isLineMarket
       ? Math.round(cur + 1)
-      : parseFloat((cur + 0.01).toFixed(2));
+      : Math.min(99.99, parseFloat((cur + 0.01).toFixed(2)));
     setOdds(next);
     updateCalculations(stake, next);
     if (errorMessage) setErrorMessage(null);
@@ -100,6 +100,14 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
 
   const handleSubmit = async () => {
     setErrorMessage(null);
+
+    const isLineMarket = selection?.marketType === 'betfair_fancy';
+    const submittedOdds = parseFloat(odds);
+    const displayedMarketOdds = selection?.price !== undefined ? parseFloat(selection.price) : submittedOdds;
+    if (!isLineMarket && (submittedOdds >= 100 || displayedMarketOdds >= 100)) {
+      setErrorMessage("Bet cannot be placed when odds are 100 or above.");
+      return;
+    }
 
     if (!stake || parseFloat(stake) <= 0) {
       setErrorMessage("Please enter a valid stake amount to place your bet.");

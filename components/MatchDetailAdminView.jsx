@@ -555,9 +555,13 @@ export default function MatchDetailAdminView({
       } else if (sc.thisOver.includes(",")) {
         thisOverList = sc.thisOver.split(",").map((s) => s.trim());
       } else {
-        thisOverList = sc.thisOver.split("");
+        thisOverList = sc.thisOver.trim().split("");
       }
     }
+    thisOverList = thisOverList
+      .map((b) => String(b ?? "").trim().replace(/^(\d+)B$/i, "$1"))
+      .filter(Boolean)
+      .slice(-6);
 
     return {
       parsedA,
@@ -1993,16 +1997,14 @@ export default function MatchDetailAdminView({
             );
           })()}
 
-          {/* ══════════ SECTION 5: FIGURE MARKET (0-9 Digits Grid) ══════════ */}
+          {/* ══════════ SECTION 5: FIGURE MARKET (0-9 Digits Grid — universal rate 8.85, never suspended) ══════════ */}
           {(isShowAll || selectedMarketType === "Figure") && (
             figureMarkets.map((figureMarket, fmIdx) => {
-              const isFigureOpen = figureMarket.status === 'OPEN' && (figureMarket.digits || []).some(d => d.status === 'OPEN');
-              const isManuallyHeld = figureMarket.manualHold || (figureMarket.reasons && figureMarket.reasons.includes('MANUAL'));
               return (
               <div key={fmIdx} className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden mb-2">
                 <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-3">
                   <div className="flex items-center gap-2">
-                    <div className={`w-5 h-5 ${isFigureOpen ? 'bg-[#00c766] animate-pulse' : 'bg-gray-400'} rounded-full flex items-center justify-center shrink-0 shadow-sm`}>
+                    <div className="w-5 h-5 bg-[#00c766] animate-pulse rounded-full flex items-center justify-center shrink-0 shadow-sm">
                       <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
                     </div>
                     <span className="text-[13px] font-black uppercase tracking-wider flex items-center gap-1.5">
@@ -2010,43 +2012,12 @@ export default function MatchDetailAdminView({
                       <Info size={14} className="text-white/70 ml-1 inline cursor-pointer" />
                     </span>
                   </div>
-
-                  {/* Trader Controls for Figure Market */}
-                  <div className="flex items-center gap-2">
-                    {figureMarket.status === 'SUSPENDED' && (
-                      <div className="flex items-center gap-1 text-[10px] font-bold">
-                        <span className="bg-red-900/90 text-white px-2 py-0.5 rounded uppercase tracking-wider font-mono">
-                          {figureMarket.topReason || figureMarket.reasons?.[0] || 'SUSPENDED'}
-                        </span>
-                        {figureMarket.statusSince && (
-                          <span className="text-white/80 text-[10px]">({formatTimeSince(figureMarket.statusSince)})</span>
-                        )}
-                      </div>
-                    )}
-                    <button
-                      onClick={() => handleToggleManualHold(figureMarket.name, isManuallyHeld)}
-                      className={`px-2 py-1 text-[10px] font-black rounded uppercase tracking-wider transition-all cursor-pointer shadow-xs ${
-                        isManuallyHeld ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-red-600 hover:bg-red-700 text-white'
-                      }`}
-                    >
-                      {isManuallyHeld ? 'Clear Hold' : 'Manual Suspend'}
-                    </button>
-                  </div>
+                  <span className="bg-emerald-700 text-white px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider">
+                    OPEN • 8.85
+                  </span>
                 </div>
 
                 <div className="relative p-4 bg-white">
-                  {figureMarket.status === 'SUSPENDED' && (
-                    <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] z-10 flex flex-col items-center justify-center gap-1">
-                      <div className="bg-[#1c3246] text-white px-6 py-1.5 rounded-full font-black text-xs tracking-widest shadow-2xl animate-pulse">
-                        SUSPENDED
-                      </div>
-                      <div className="text-[11px] font-bold text-red-700 bg-red-100 px-3 py-0.5 rounded border border-red-200">
-                        Top Reason: {figureMarket.topReason || figureMarket.reasons?.[0] || 'SUSPENDED'}
-                        {figureMarket.statusSince && ` • ${formatTimeSince(figureMarket.statusSince)}`}
-                      </div>
-                    </div>
-                  )}
-
                   {/* Row 1: Digits 0-4 */}
                   <div className="flex justify-center -space-x-[1px] mb-1.5">
                     {(figureMarket.digits || []).filter(d => d.digit >= 0 && d.digit <= 4).map((d) => (
@@ -2058,7 +2029,7 @@ export default function MatchDetailAdminView({
                           {d.digit}
                         </div>
                         <div className="h-6 bg-white flex items-center justify-center text-[12px] font-black text-[#1c3246]">
-                          {d.odds || 8.85}
+                          8.85
                         </div>
                         {renderDigitExposure(figureMarket.name, d.digit)}
                       </div>
@@ -2076,7 +2047,7 @@ export default function MatchDetailAdminView({
                           {d.digit}
                         </div>
                         <div className="h-6 bg-white flex items-center justify-center text-[12px] font-black text-[#1c3246]">
-                          {d.odds || 8.85}
+                          8.85
                         </div>
                         {renderDigitExposure(figureMarket.name, d.digit)}
                       </div>

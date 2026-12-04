@@ -460,6 +460,13 @@ export default function SuperAdminUsers() {
       
       const data = await res.json();
       if (res.ok) {
+        if (data.user) {
+          setUsers(prev => {
+            const exists = prev.some(u => String(u.username || '').toLowerCase() === String(data.user.username || '').toLowerCase());
+            if (exists) return prev;
+            return [data.user, ...prev];
+          });
+        }
         setIsModalOpen(false);
         setNewUsername("");
         setNewPassword("");

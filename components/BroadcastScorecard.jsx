@@ -213,8 +213,14 @@ export default function BroadcastScorecard({ actualMatch, scoreAgeSec = 0 }) {
   }, [oversNumeric, maxOversAxis, crrVal, yMax, activeTeamStats.wickets]);
 
   const currentOverWhole = Math.floor(oversNumeric);
-  const currentOverBalls = Array.isArray(score.thisOver) ? score.thisOver : [];
-  const prevOverBalls = Array.isArray(score.prevOver) ? score.prevOver : [];
+  const currentOverBalls = (Array.isArray(score.thisOver) ? score.thisOver : [])
+    .map(b => String(b ?? '').trim().replace(/^(\d+)B$/i, '$1'))
+    .filter(Boolean)
+    .slice(-6);
+  const prevOverBalls = (Array.isArray(score.prevOver) ? score.prevOver : [])
+    .map(b => String(b ?? '').trim().replace(/^(\d+)B$/i, '$1'))
+    .filter(Boolean)
+    .slice(-6);
   const prevOverNum = Math.max(1, currentOverWhole > 0 ? (oversNumeric % 1 === 0 ? currentOverWhole - 1 : currentOverWhole) : 1);
   const curOverNum = currentOverWhole > 0 ? (oversNumeric % 1 === 0 ? currentOverWhole : currentOverWhole + 1) : 1;
 
