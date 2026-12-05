@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 import { getApiUrl } from "../../lib/apiConfig";
+import { logout } from "../../lib/auth";
 
 export default function SuperAdminHeader({ setIsSidebarOpen }) {
   const pathname = usePathname();
@@ -39,7 +40,7 @@ export default function SuperAdminHeader({ setIsSidebarOpen }) {
         const data = await res.json();
         setWalletBalance(data.balance);
       } else if (res.status === 401) {
-         router.replace('/login');
+        logout();
       }
     } catch (err) {
       console.error("Failed to fetch wallet:", err);
@@ -50,7 +51,7 @@ export default function SuperAdminHeader({ setIsSidebarOpen }) {
     try {
       const session = JSON.parse(localStorage.getItem('user_session') || '{}');
       if (session.username) setUsername(session.username);
-    } catch (e) {}
+    } catch (e) { }
 
     fetchWallet();
     const interval = setInterval(fetchWallet, 30000);

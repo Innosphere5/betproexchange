@@ -383,11 +383,10 @@ export default function BroadcastScorecard({ actualMatch, scoreAgeSec = 0 }) {
               type="button"
               onClick={() => setInnerTab("live")}
               title="Live Pitch & Ball Tracker"
-              className={`py-2 flex items-center justify-center cursor-pointer transition-colors border-b-2 ${
-                innerTab === "live"
-                  ? "border-[#e11d48] text-[#e11d48] bg-white/5"
-                  : "border-transparent text-slate-300 hover:text-white"
-              }`}
+              className={`py-2 flex items-center justify-center cursor-pointer transition-colors border-b-2 ${innerTab === "live"
+                ? "border-[#e11d48] text-[#e11d48] bg-white/5"
+                : "border-transparent text-slate-300 hover:text-white"
+                }`}
             >
               {/* Concentric Pitch/Target Ring Icon */}
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -401,11 +400,10 @@ export default function BroadcastScorecard({ actualMatch, scoreAgeSec = 0 }) {
               type="button"
               onClick={() => setInnerTab("scorecard")}
               title="Batting & Bowling Details"
-              className={`py-2 flex items-center justify-center cursor-pointer transition-colors border-b-2 ${
-                innerTab === "scorecard"
-                  ? "border-[#e11d48] text-[#e11d48] bg-white/5"
-                  : "border-transparent text-slate-300 hover:text-white"
-              }`}
+              className={`py-2 flex items-center justify-center cursor-pointer transition-colors border-b-2 ${innerTab === "scorecard"
+                ? "border-[#e11d48] text-[#e11d48] bg-white/5"
+                : "border-transparent text-slate-300 hover:text-white"
+                }`}
             >
               <List size={16} />
             </button>
@@ -414,11 +412,10 @@ export default function BroadcastScorecard({ actualMatch, scoreAgeSec = 0 }) {
               type="button"
               onClick={() => setInnerTab("stats")}
               title="Period & Run Rate Breakdown"
-              className={`py-2 flex items-center justify-center cursor-pointer transition-colors border-b-2 ${
-                innerTab === "stats"
-                  ? "border-[#e11d48] text-[#e11d48] bg-white/5"
-                  : "border-transparent text-slate-300 hover:text-white"
-              }`}
+              className={`py-2 flex items-center justify-center cursor-pointer transition-colors border-b-2 ${innerTab === "stats"
+                ? "border-[#e11d48] text-[#e11d48] bg-white/5"
+                : "border-transparent text-slate-300 hover:text-white"
+                }`}
             >
               <BarChart2 size={16} />
             </button>
@@ -427,11 +424,10 @@ export default function BroadcastScorecard({ actualMatch, scoreAgeSec = 0 }) {
               type="button"
               onClick={() => setInnerTab("info")}
               title="Match & Toss Info"
-              className={`py-2 flex items-center justify-center cursor-pointer transition-colors border-b-2 ${
-                innerTab === "info"
-                  ? "border-[#e11d48] text-[#e11d48] bg-white/5"
-                  : "border-transparent text-slate-300 hover:text-white"
-              }`}
+              className={`py-2 flex items-center justify-center cursor-pointer transition-colors border-b-2 ${innerTab === "info"
+                ? "border-[#e11d48] text-[#e11d48] bg-white/5"
+                : "border-transparent text-slate-300 hover:text-white"
+                }`}
             >
               <Users size={16} />
             </button>

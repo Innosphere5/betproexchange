@@ -1,35 +1,56 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Tv, ChevronDown } from "lucide-react";
+import { Tv, ChevronDown, X } from "lucide-react";
 import BetSlip from "./BetSlip";
 import { getApiUrl } from "../lib/apiConfig";
+import { getSession, logout } from "../lib/auth";
 
 export default function RightPanel({ selection, clearSelection, type, matchId }) {
   const [matchedBets, setMatchedBets] = useState([]);
   const [openBets, setOpenBets] = useState([]);
   const [cancellingBetId, setCancellingBetId] = useState(null);
+  const [cancelError, setCancelError] = useState(null);
+  const [selfUsername, setSelfUsername] = useState("");
+
+  useEffect(() => {
+    const s = getSession();
+    if (s?.username) setSelfUsername(String(s.username).trim().toLowerCase());
+  }, []);
 
   const handleCancelOpenBet = async (betId) => {
-    if (cancellingBetId) return;
+    if (!betId || cancellingBetId) return;
     setCancellingBetId(betId);
+    setCancelError(null);
     try {
-      const raw = localStorage.getItem("user_session");
-      const token = raw ? JSON.parse(raw).token : '';
+      const session = getSession();
+      const token = session?.token || '';
+      if (!token) {
+        logout();
+        return;
+      }
       const res = await fetch(`${getApiUrl()}/api/user/bets/${betId}/cancel`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`
         }
       });
+      if (res.status === 401) {
+        logout();
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        setOpenBets(prev => prev.filter(b => b.id !== betId));
+        setOpenBets(prev => prev.filter(b => (b.id || b._id) !== betId));
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new Event('wallet-updated'));
           window.dispatchEvent(new Event('bet-placed'));
         }
+      } else {
+        setCancelError(data.error || "Unable to cancel open bet");
       }
     } catch (e) {
+      setCancelError("Failed to cancel open bet");
     } finally {
       setCancellingBetId(null);
     }
@@ -107,12 +128,19 @@ export default function RightPanel({ selection, clearSelection, type, matchId })
 
       {/* Open Bets Section */}
       <CollapsibleSection title={`Open Bets (${openBets.length})`}>
+        {cancelError && (
+          <div className="bg-red-50 border-b border-red-200 px-3 py-1.5 text-[11px] font-bold text-red-700 flex items-center justify-between">
+            <span>{cancelError}</span>
+            <button onClick={() => setCancelError(null)} className="text-red-500 font-black cursor-pointer">×</button>
+          </div>
+        )}
         <div className="bg-gray-100 flex items-center px-3 py-2 text-[10px] font-black text-gray-500 border-b border-gray-200 uppercase tracking-tight">
           <div className="flex-[2] truncate">Runner</div>
           <div className="w-12 text-center">Price</div>
           <div className="w-14 text-right">Size</div>
           <div className="w-14 text-center">Better</div>
           <div className="w-14 text-right">Master</div>
+          <div className="w-8 text-right">Act</div>
         </div>
         {openBets.length === 0 ? (
           <div className="py-4 bg-white text-center text-[11px] text-gray-400 italic">
@@ -120,28 +148,37 @@ export default function RightPanel({ selection, clearSelection, type, matchId })
           </div>
         ) : (
           <div className="max-h-[220px] overflow-y-auto no-scrollbar divide-y divide-gray-100">
-            {openBets.map((b, idx) => (
-              <div 
-                key={idx} 
-                className={`flex items-center px-3 py-1.5 text-[11px] font-semibold transition-colors ${
-                  b.type === 'lay' ? 'bg-[#f8c9d4]/40 hover:bg-[#f8c9d4]/60' : 'bg-[#bbd9f9]/40 hover:bg-[#bbd9f9]/60'
-                }`}
-              >
-                <div className="flex-[2] font-black text-[#1c3246] truncate">{b.runner}</div>
-                <div className="w-12 text-center text-gray-800 font-bold">{b.price}</div>
-                <div className="w-14 text-right text-gray-800 font-bold">{Number(b.size).toLocaleString()}</div>
-                <div className="w-14 text-center text-gray-600 truncate">{b.better}</div>
-                <div className="w-14 text-right text-gray-600 truncate">{b.master}</div>
-                <button
-                  onClick={() => handleCancelOpenBet(b.id)}
-                  disabled={cancellingBetId === b.id}
-                  className="ml-1 text-[9px] text-red-600 hover:text-white hover:bg-red-600 border border-red-500 rounded px-1 py-0.5 font-bold transition-colors cursor-pointer"
-                  title="Cancel open bet"
+            {openBets.map((b, idx) => {
+              const betId = b.id || b._id;
+              const isOwner = !selfUsername || String(b.better || '').trim().toLowerCase() === selfUsername;
+              return (
+                <div
+                  key={betId || idx}
+                  className={`flex items-center px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+                    b.type === 'lay' ? 'bg-[#f8c9d4]/40 hover:bg-[#f8c9d4]/60' : 'bg-[#bbd9f9]/40 hover:bg-[#bbd9f9]/60'
+                  }`}
                 >
-                  {cancellingBetId === b.id ? '...' : '×'}
-                </button>
-              </div>
-            ))}
+                  <div className="flex-[2] font-black text-[#1c3246] truncate">{b.runner}</div>
+                  <div className="w-12 text-center text-gray-800 font-bold">{b.price}</div>
+                  <div className="w-14 text-right text-gray-800 font-bold">{Number(b.size).toLocaleString()}</div>
+                  <div className="w-14 text-center text-gray-600 truncate">{b.better}</div>
+                  <div className="w-14 text-right text-gray-600 truncate">{b.master}</div>
+                  <div className="w-8 flex justify-end">
+                    {isOwner && betId && (
+                      <button
+                        type="button"
+                        onClick={() => handleCancelOpenBet(betId)}
+                        disabled={cancellingBetId === betId}
+                        className="text-red-600 hover:text-white hover:bg-red-600 border border-red-500 rounded p-0.5 font-bold transition-colors cursor-pointer disabled:opacity-50"
+                        title="Cancel open bet"
+                      >
+                        {cancellingBetId === betId ? <span className="text-[9px] px-0.5">...</span> : <X size={12} />}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </CollapsibleSection>

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { getSession, logout } from "../../lib/auth";
 import SuperMasterSidebar from "../../components/supermaster/SuperMasterSidebar";
 import SuperMasterHeader from "../../components/supermaster/SuperMasterHeader";
 
@@ -11,21 +12,16 @@ export default function SuperMasterLayout({ children }) {
   const router = useRouter();
 
   useEffect(() => {
-    const raw = localStorage.getItem("user_session");
-    if (!raw) {
-      router.replace("/login");
+    const session = getSession();
+    if (!session) {
+      logout();
       return;
     }
-    try {
-      const session = JSON.parse(raw);
-      if (session?.role !== "supermaster") {
-        router.replace("/dashboard");
-        return;
-      }
-      setIsAuthorized(true);
-    } catch {
-      router.replace("/login");
+    if (session?.role !== "supermaster") {
+      router.replace("/dashboard");
+      return;
     }
+    setIsAuthorized(true);
   }, [router]);
 
   if (!isAuthorized) {

@@ -8,6 +8,9 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import EditClientModal from "@/components/EditClientModal";
 import UserProfitLimitsTable from "@/components/UserProfitLimitsTable";
+import BpAccountsClientsPanel from "@/components/BpAccountsClientsPanel";
+import { logout } from "@/lib/auth";
+import { readCachedDownlineAccounts, writeCachedDownlineAccounts, invalidateCachedDownlineAccounts } from "@/lib/accountsCache";
 
 export default function AdminUsers() {
   const searchParams = useSearchParams();
@@ -56,13 +59,57 @@ export default function AdminUsers() {
   const [settleAmount, setSettleAmount] = useState("");
   const [settleDescription, setSettleDescription] = useState("P/L to Cash transfer");
   const [isSettling, setIsSettling] = useState(false);
-  const openSettleModal = (user) => {
-    const avail = user.availableBalance ?? user.sharePL ?? 0;
+
+  const [balancesLoaded, setBalancesLoaded] = useState(false);
+  const [isLoadingBalances, setIsLoadingBalances] = useState(false);
+  const [activeParentUsername, setActiveParentUsername] = useState(null);
+  const [quickSearch, setQuickSearch] = useState("");
+
+  const fetchSingleUserLiveSnapshot = async (targetUser) => {
+    if (balancesLoaded) return targetUser;
+    const token = getAuthToken();
+    if (!token) return targetUser;
+    try {
+      let url = `${getApiUrl()}/api/admin/downline?includeBalances=1`;
+      if (activeParentUsername) {
+        url += `&username=${encodeURIComponent(activeParentUsername)}`;
+      }
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      if (res.status === 401) {
+        logout();
+        return targetUser;
+      }
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.users)) {
+        const match = data.users.find((u) => String(u.username).toLowerCase() === String(targetUser.username).toLowerCase());
+        return match || targetUser;
+      }
+    } catch {}
+    return targetUser;
+  };
+
+  const openCashCreditModal = async (user) => {
+    const liveUser = await fetchSingleUserLiveSnapshot(user);
+    setSelectedUser(liveUser);
+    setActiveTab("cash");
+    setIsLoadModalOpen(true);
+  };
+
+  const openLedgerModal = async (user) => {
+    setSelectedUser(user);
+    fetchUserStatement(user.username);
+    const liveUser = await fetchSingleUserLiveSnapshot(user);
+    setSelectedUser(liveUser);
+  };
+
+  const openSettleModal = async (user) => {
+    const liveUser = await fetchSingleUserLiveSnapshot(user);
+    const avail = liveUser.availableBalance ?? liveUser.sharePL ?? 0;
     if (avail === 0) {
-      alert(`Settlement available balance for ${user.username} is 0.00. Nothing to settle until new profit/loss arrives.`);
+      alert(`Settlement available balance for ${liveUser.username} is 0.00. Nothing to settle until new profit/loss arrives.`);
       return;
     }
-    setSelectedUser(user);
+    setSelectedUser(liveUser);
     setSettleAmount(String(Math.abs(avail)));
     setSettleDescription("P/L to Cash transfer");
     setIsSettleModalOpen(true);
@@ -96,7 +143,8 @@ export default function AdminUsers() {
         setIsSettleModalOpen(false);
         setSettleAmount("");
         setSelectedUser(null);
-        fetchUsers();
+        invalidateCachedDownlineAccounts();
+        fetchUsers(activeParentUsername, { includeBalances: balancesLoaded });
         fetchUserProfile();
         window.dispatchEvent(new Event('wallet-updated'));
       } else {
@@ -261,35 +309,56 @@ export default function AdminUsers() {
   const [currentParentInfo, setCurrentParentInfo] = useState(null);
 
   // Fetch users from Backend
-  const fetchUsers = async (targetUsername = null) => {
-    setIsLoading(true);
+  const fetchUsers = async (targetUsername = null, options = {}) => {
+    const { includeBalances = false } = options;
+    setActiveParentUsername(targetUsername || null);
+
+    if (includeBalances) {
+      setIsLoadingBalances(true);
+    } else {
+      setBalancesLoaded(false);
+      const cached = readCachedDownlineAccounts(targetUsername);
+      if (cached) {
+        setUsers(cached.users || []);
+        setBreadcrumbs(cached.breadcrumbs || []);
+        setCurrentParentInfo(cached.parentInfo || null);
+        setIsLoading(false);
+      } else {
+        setIsLoading(true);
+      }
+    }
+
     const token = getAuthToken();
     if (!token) return;
 
     try {
-      let url = `${getApiUrl()}/api/admin/downline`;
-      if (targetUsername) {
-        url += `?username=${encodeURIComponent(targetUsername)}`;
-      }
+      const params = new URLSearchParams();
+      if (targetUsername) params.set("username", targetUsername);
+      params.set(includeBalances ? "includeBalances" : "fast", "1");
+      const url = `${getApiUrl()}/api/admin/downline?${params.toString()}`;
+
       const res = await fetch(url, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await res.json();
       if (res.ok) {
-        if (Array.isArray(data)) {
-          setUsers(data);
-          setBreadcrumbs([]);
-          setCurrentParentInfo(null);
-        } else {
-          setUsers(data.users || []);
-          setBreadcrumbs(data.breadcrumbs || []);
-          setCurrentParentInfo(data.parentInfo || null);
+        const nextUsers = Array.isArray(data) ? data : (data.users || []);
+        const nextBreadcrumbs = Array.isArray(data) ? [] : (data.breadcrumbs || []);
+        const nextParentInfo = Array.isArray(data) ? null : (data.parentInfo || null);
+        setUsers(nextUsers);
+        setBreadcrumbs(nextBreadcrumbs);
+        setCurrentParentInfo(nextParentInfo);
+        if (includeBalances) {
+          setBalancesLoaded(true);
         }
+        writeCachedDownlineAccounts(targetUsername, {
+          users: nextUsers,
+          breadcrumbs: nextBreadcrumbs,
+          parentInfo: nextParentInfo,
+        });
       } else if (res.status === 401 || data.error === 'User not found' || data.error === 'Token is not valid') {
         console.warn("Session invalid or user not found. Redirecting to login...");
-        localStorage.removeItem("user_session");
-        document.cookie = 'user_session=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; SameSite=Lax';
-        window.location.replace("/login");
+        logout();
       } else {
         console.error("Error fetching users:", data.error);
       }
@@ -297,7 +366,14 @@ export default function AdminUsers() {
       console.error("Error fetching users:", error);
     } finally {
       setIsLoading(false);
+      if (includeBalances) {
+        setIsLoadingBalances(false);
+      }
     }
+  };
+
+  const handleLoadBalance = () => {
+    fetchUsers(activeParentUsername, { includeBalances: true });
   };
 
   const fetchUserProfile = async () => {
@@ -345,9 +421,12 @@ export default function AdminUsers() {
     searchQuery.trim() && u.username.toLowerCase().includes(searchQuery.trim().toLowerCase())
   );
 
-  const displayUsers = users.filter(u => 
-    !searchQuery.trim() || u.username.toLowerCase().includes(searchQuery.trim().toLowerCase())
-  );
+  const displayUsers = users.filter(u => {
+    const q1 = searchQuery.trim().toLowerCase();
+    const q2 = quickSearch.trim().toLowerCase();
+    const uname = String(u.username || '').toLowerCase();
+    return (!q1 || uname.includes(q1)) && (!q2 || uname.includes(q2));
+  });
 
   const handleCreateUser = async (e) => {
     e.preventDefault();
@@ -389,7 +468,8 @@ export default function AdminUsers() {
         setNewBalanceType("cash");
         setNewShare("0");
         setAllowSettlement(true);
-        fetchUsers();
+        invalidateCachedDownlineAccounts();
+        fetchUsers(activeParentUsername, { includeBalances: balancesLoaded });
         fetchUserProfile();
         window.dispatchEvent(new Event('wallet-updated'));
       } else {
@@ -447,7 +527,8 @@ export default function AdminUsers() {
         setDepositDescription("");
         setWithdrawDescription("");
         setSelectedUser(null);
-        fetchUsers();
+        invalidateCachedDownlineAccounts();
+        fetchUsers(activeParentUsername, { includeBalances: balancesLoaded });
         fetchUserProfile();
         window.dispatchEvent(new Event('wallet-updated'));
       } else {
@@ -478,7 +559,8 @@ export default function AdminUsers() {
       if (res.ok) {
         setIsDeleteModalOpen(false);
         setUserToDelete(null);
-        fetchUsers();
+        invalidateCachedDownlineAccounts();
+        fetchUsers(activeParentUsername, { includeBalances: balancesLoaded });
       } else {
         alert(data.error || "Failed to delete user");
       }
@@ -517,7 +599,8 @@ export default function AdminUsers() {
         setEditPassword("");
         setEditShare("0");
         setSelectedUser(null);
-        fetchUsers();
+        invalidateCachedDownlineAccounts();
+        fetchUsers(activeParentUsername, { includeBalances: balancesLoaded });
       } else {
         alert(data.error || "Failed to update user");
       }
@@ -564,7 +647,8 @@ export default function AdminUsers() {
         body: JSON.stringify({ targetUsername: username, status: newStatus })
       });
       if (res.ok) {
-        fetchUsers();
+        invalidateCachedDownlineAccounts();
+        fetchUsers(activeParentUsername, { includeBalances: balancesLoaded });
       } else {
         const data = await res.json();
         alert(data.error || "Failed to toggle status");
@@ -1348,7 +1432,10 @@ export default function AdminUsers() {
         isOpen={isEditModalOpen}
         onClose={() => setIsEditModalOpen(false)}
         user={selectedUser}
-        onUserUpdated={fetchUsers}
+        onUserUpdated={() => {
+          invalidateCachedDownlineAccounts();
+          fetchUsers(activeParentUsername, { includeBalances: balancesLoaded });
+        }}
         currentRole="admin"
       />
 
@@ -1490,314 +1577,43 @@ export default function AdminUsers() {
             </div>
           </div>
 
-          {/* Main Clients List Panel */}
-          <div id="clients-list-panel" className="bg-white border border-gray-300 shadow-sm rounded-sm overflow-hidden flex flex-col scroll-mt-4">
-            <div className="bg-[#f2f2f2] border-b border-gray-300 px-3 py-2 font-bold text-gray-800 text-[13px] flex items-center justify-between">
-              <span>
-                {currentParentInfo ? `${currentParentInfo.role.toUpperCase()} (${currentParentInfo.username}) - Clients List` : 'Admin - Clients List | Default'}
-              </span>
-              {breadcrumbs && breadcrumbs.length > 1 && (
-                <button
-                  onClick={() => fetchUsers(breadcrumbs[breadcrumbs.length - 2].username)}
-                  className="bg-[#1abc9c] hover:bg-[#16a085] text-white text-[11px] font-bold px-2 py-0.5 rounded transition-all flex items-center gap-1 shadow-sm"
-                >
-                  ← Up Level
-                </button>
-              )}
-            </div>
-
-            {/* Breadcrumbs Trail */}
-            {breadcrumbs && breadcrumbs.length > 0 && (
-              <div className="bg-gray-50 border-b border-gray-200 px-3 py-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-gray-700">
-                <span className="text-gray-400 font-bold uppercase text-[10px]">Hierarchy:</span>
-                {breadcrumbs.map((b, idx) => {
-                  const isLast = idx === breadcrumbs.length - 1;
-                  return (
-                    <React.Fragment key={b._id || b.username}>
-                      {idx > 0 && <span className="text-gray-300 font-bold">/</span>}
-                      {isLast ? (
-                        <span className="text-[#1abc9c] font-bold underline bg-teal-50 px-2 py-0.5 rounded">
-                          {b.username} ({b.role === 'user' ? 'Bettor' : b.role})
-                        </span>
-                      ) : (
-                        <button
-                          onClick={() => fetchUsers(b.username)}
-                          className="text-blue-600 hover:text-blue-800 hover:underline transition-colors bg-white px-2 py-0.5 rounded border border-gray-200 shadow-xs"
-                        >
-                          {b.username} ({b.role === 'user' ? 'Bettor' : b.role})
-                        </button>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Summary Table */}
-            <div className="border-b border-gray-200">
-              <table className="w-full text-sm font-bold text-left">
-                <thead>
-                  <tr className="bg-white border-b border-gray-200">
-                    <th className="px-4 py-2 text-gray-800">Credit Remaining</th>
-                    <th className="px-4 py-2 text-gray-800">Cash</th>
-                    <th className="px-4 py-2 text-gray-800">Balance Upline</th>
-                    <th className="px-4 py-2 text-gray-800">P/L Downline</th>
-                    <th className="px-4 py-2 text-gray-800">Users</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td className="px-4 py-3 text-blue-600">{((currentParentInfo?.credit || 0) - users.reduce((sum, u) => sum + (u.credit || 0), 0)).toLocaleString()}</td>
-                    <td className="px-4 py-3 text-gray-800">{((currentParentInfo?.walletBalance || 0) - (currentParentInfo?.credit || 0)).toLocaleString()}</td>
-                    <td className={`px-4 py-3 font-bold ${((currentParentInfo?.balanceUpline ?? currentParentInfo?.clientPL) || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                      {((currentParentInfo?.balanceUpline ?? currentParentInfo?.clientPL) || 0) >= 0 
-                        ? `+${((currentParentInfo?.balanceUpline ?? currentParentInfo?.clientPL) || 0).toLocaleString()}` 
-                        : ((currentParentInfo?.balanceUpline ?? currentParentInfo?.clientPL) || 0).toLocaleString()}
-                    </td>
-                    <td className={`px-4 py-3 font-bold ${((currentParentInfo?.plDownline ?? currentParentInfo?.sharePL) || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                      {((currentParentInfo?.plDownline ?? currentParentInfo?.sharePL) || 0) >= 0 
-                        ? `+${((currentParentInfo?.plDownline ?? currentParentInfo?.sharePL) || 0).toLocaleString()}` 
-                        : ((currentParentInfo?.plDownline ?? currentParentInfo?.sharePL) || 0).toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3 text-gray-800">{users.length}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            {/* Toolbar */}
-            <div className="px-4 py-3 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setIsModalOpen(true)}
-                  className="bg-[#1abc9c] hover:bg-[#16a085] text-white px-3 py-1.5 text-sm font-semibold rounded-sm shadow-sm transition-all"
-                >
-                  New User
-                </button>
-                <Link href="/admin/account-ledger" className="bg-[#1abc9c] hover:bg-[#16a085] text-white px-3 py-1.5 text-sm font-semibold rounded-sm flex items-center gap-1">
-                  <BookOpen size={16} />
-                  Account Ledger
-                </Link>
-                <button
-                  onClick={() => setActiveReportType("Profit Limits")}
-                  className="bg-[#1abc9c] hover:bg-[#16a085] text-white px-3 py-1.5 text-sm font-semibold rounded-sm flex items-center gap-1 shadow-sm transition-all"
-                >
-                  <ShieldAlert size={16} />
-                  Profit Limits
-                </button>
-              </div>
-              <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-gray-600">
-                <span className="flex items-center gap-1"><span className="bg-[#fbbf24] text-white px-1.5 py-0.5 rounded-sm">C</span> Cash / Credit</span>
-                <span className="flex items-center gap-1"><span className="bg-[#1abc9c] text-white px-1.5 py-0.5 rounded-sm"><Edit2 size={12} /></span> Edit</span>
-                <span className="flex items-center gap-1"><span className="bg-[#3b82f6] text-white px-1.5 py-0.5 rounded-sm">L</span> Ledger</span>
-                <span className="flex items-center gap-1"><span className="bg-[#10b981] text-white px-1.5 py-0.5 rounded-sm">A</span> Active</span>
-                <span className="flex items-center gap-1"><span className="border text-red-500 border-red-500 bg-white px-1.5 py-0.5 rounded-sm">D</span> InActive</span>
-                <span className="flex items-center gap-1"><span className="bg-[#f87171] text-white px-1.5 py-0.5 rounded-sm font-bold">S</span> Settle Account</span>
-              </div>
-            </div>
-
-            {/* Search Field right aligned */}
-            <div className="px-4 pb-2 flex justify-end items-center gap-2">
-              <span className="text-sm text-gray-700 font-medium">Search:</span>
-              <input type="text" className="border border-gray-300 px-2 py-1 w-48 text-sm focus:outline-none focus:border-[#1abc9c]" />
-            </div>
-            {/* Main Table (Desktop) */}
-            <div className="overflow-x-auto hidden md:block">
-              <div className="bg-[#1abc9c] px-4 py-2 flex items-center">
-                <div className="bg-[#fbbf24] text-gray-900 text-xs font-bold px-3 py-1.5 rounded-sm cursor-pointer hover:bg-yellow-500 transition-colors">
-                  Load Balance
-                </div>
-              </div>
-
-              <table className="w-full text-sm text-left border-collapse border-b border-gray-200">
-                <thead>
-                  <tr className="bg-white border-b border-gray-200">
-                    <th className="px-4 py-2.5 font-bold text-gray-800 border-r border-gray-200">Username</th>
-                    <th className="px-4 py-2.5 font-bold text-gray-800 border-r border-gray-200">Type</th>
-                    <th className="px-4 py-2.5 font-bold text-gray-800 border-r border-gray-200">Credit</th>
-                    <th className="px-4 py-2.5 font-bold text-gray-800 border-r border-gray-200 text-blue-600">Balance</th>
-                    <th className="px-4 py-2.5 font-bold text-gray-800 border-r border-gray-200">Client (P/L)</th>
-                    <th className="px-4 py-2.5 font-bold text-gray-800 border-r border-gray-200">Share</th>
-                    <th className="px-4 py-2.5 font-bold text-gray-800 border-r border-gray-200">Exposure</th>
-                    <th className="px-4 py-2.5 font-bold text-gray-800 border-r border-gray-200 text-[#1abc9c]">Available Balance</th>
-                    <th className="px-4 py-2.5 font-bold text-gray-800">Options</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {isLoading ? (
-                    <tr>
-                      <td colSpan="9" className="px-4 py-10 text-center text-gray-500 font-medium">
-                        Loading users...
-                      </td>
-                    </tr>
-                  ) : users.length === 0 ? (
-                    <tr>
-                      <td colSpan="9" className="px-4 py-10 text-center text-gray-500 font-medium">
-                        No users found. Click &quot;New User&quot; to create one.
-                      </td>
-                    </tr>
-                  ) : (
-                    users.map((item) => (
-                      <tr key={item._id} className="bg-white border-b border-gray-200 hover:bg-gray-50 transition-colors text-gray-700 font-medium">
-                        <td className={`px-4 py-2 border-r border-blue-200 font-bold ${item.status === 'inactive' ? 'text-red-500 line-through opacity-50' : (item.role === 'master' ? 'text-orange-500' : 'text-blue-600')}`}>
-                          {item.role !== 'user' ? (
-                            <button
-                              onClick={() => fetchUsers(item.username)}
-                              className="text-blue-600 hover:text-blue-800 hover:underline font-bold text-left inline-flex items-center gap-1 transition-colors group"
-                              title={`Click to view ${item.username}'s client accounts`}
-                            >
-                              <span>{item.username}</span>
-                              <span className="text-[10px] bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white px-1.5 py-0.5 rounded transition-colors border border-blue-200">
-                                ↳ Clients ({item.downlineCount || 0})
-                              </span>
-                            </button>
-                          ) : (
-                            <span>{item.username}</span>
-                          )}
-                          {item.status === 'inactive' && <span className="ml-2 text-[8px] bg-red-100 text-red-600 px-1 rounded uppercase">Inactive</span>}
-                          <span 
-                            onClick={() => { setSelectedUser(item); fetchUserStatement(item.username); }}
-                            className="w-4 h-4 bg-gray-800 hover:bg-blue-600 text-white rounded-full inline-flex items-center justify-center text-[10px] ml-1 cursor-pointer transition-colors shadow-sm"
-                            title="View Balance Report"
-                          >
-                            i
-                          </span>
-                        </td>
-                        <td className={`px-4 py-2 border-r border-gray-200 font-bold uppercase ${item.role === 'master' ? 'text-orange-500' : 'text-blue-600'}`}>
-                          {item.role === 'user' ? 'Bettor' : item.role}
-                        </td>
-                        <td className="px-4 py-2 text-gray-600 border-r border-gray-200 font-bold">{item.credit?.toLocaleString() || 0}</td>
-                        <td className="px-4 py-2 text-gray-600 border-r border-gray-200 font-bold">{Math.max(0, (item.walletBalance || 0) - (item.credit || 0)).toLocaleString()}</td>
-                        <td className="px-4 py-2 border-r border-gray-200">
-                          <span className={`font-bold ${((item.clientPL) || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                            {((item.clientPL) || 0) >= 0 ? `+${((item.clientPL) || 0).toLocaleString()}` : ((item.clientPL) || 0).toLocaleString()}
-                          </span>
-                        </td>
-                        <td className="px-4 py-2 text-orange-600 border-r border-gray-200">{(item.role === 'master' || item.role === 'supermaster') ? `${item.share || 0}%` : '-'}</td>
-                        <td className="px-4 py-2 text-gray-600 border-r border-gray-200 font-bold">-</td>
-                        <td className="px-4 py-2 border-r border-gray-200 font-bold">
-                          <span className={`font-bold ${(item.availableBalance || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                            {(item.availableBalance || 0) >= 0 
-                              ? `+${(item.availableBalance || 0).toLocaleString()}` 
-                              : (item.availableBalance || 0).toLocaleString()}
-                          </span>
-                        </td>
-                        <td className="px-4 py-2 flex items-center gap-1">
-                          <button onClick={() => { setSelectedUser(item); setActiveTab("cash"); setIsLoadModalOpen(true); }} className="bg-[#fbbf24] hover:bg-yellow-500 text-white font-bold p-1 rounded-sm w-7 h-7 flex items-center justify-center transition-all hover:scale-110 active:scale-90" title="Add/Reduce Cash">C</button>
-                          <button onClick={() => { setSelectedUser(item); setEditShare(item.share || "0"); setEditPassword(""); setEditAllowSettlement(item.allowSettlement !== false); setIsEditModalOpen(true); }} className="bg-[#1abc9c] hover:bg-[#16a085] text-white p-1 rounded-sm w-7 h-7 flex items-center justify-center transition-all hover:scale-110"><Edit2 size={14} /></button>
-                          <button onClick={() => { setSelectedUser(item); fetchUserStatement(item.username); }} className="bg-[#3b82f6] hover:bg-blue-600 text-white font-bold p-1 rounded-sm w-7 h-7 flex items-center justify-center shadow-sm">L</button>
-                          <button onClick={() => handleToggleStatus(item.username, item.status)} className={`font-bold p-1 rounded-sm w-7 h-7 flex items-center justify-center transition-all ${item.status === 'inactive' ? 'bg-gray-400 text-white' : 'bg-[#10b981] text-white hover:bg-green-600'}`} title={item.status === 'inactive' ? 'Set Active' : 'Set InActive'}>A</button>
-                          <button onClick={() => { setUserToDelete(item); setIsDeleteModalOpen(true); }} className="border border-red-500 text-red-500 hover:bg-red-500 hover:text-white font-bold p-1 rounded-sm w-7 h-7 flex items-center justify-center transition-all" title="Delete Permanently">D</button>
-                          {item.allowSettlement !== false && (
-                            <button onClick={() => openSettleModal(item)} className="bg-[#f87171] hover:bg-red-500 text-white p-1 rounded-sm w-7 h-7 flex items-center justify-center font-bold shadow-sm transition-all active:scale-95" title="Settle P/L Account">S</button>
-                          )}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile View (Table Layout) */}
-            <div className="md:hidden overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
-                <thead>
-                  <tr className="bg-[#1abc9c] text-white">
-                    <th className="px-3 py-2 text-left font-bold border-r border-[#16a085]">Username</th>
-                    <th className="px-3 py-2 text-left font-bold">Credit</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {isLoading ? (
-                    <tr><td colSpan="2" className="p-10 text-center text-gray-500">Loading...</td></tr>
-                  ) : displayUsers.length === 0 ? (
-                    <tr><td colSpan="2" className="p-10 text-center text-gray-500 font-medium">No users found.</td></tr>
-                  ) : (
-                    displayUsers.map((item) => (
-                      <tr key={item._id} className="border-b border-gray-200">
-                        <td className="p-3 border-r border-gray-200 align-top">
-                          <div className={`font-bold text-[15px] mb-2 flex items-center flex-wrap gap-1 ${item.status === 'inactive' ? 'text-red-500 line-through opacity-50' : 'text-gray-900'}`}>
-                            {item.role !== 'user' ? (
-                              <button
-                                onClick={() => fetchUsers(item.username)}
-                                className="text-blue-600 hover:text-blue-800 hover:underline font-bold text-left inline-flex items-center gap-1"
-                              >
-                                <span>{item.username}</span>
-                                <span className="text-[10px] bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded border border-blue-200">
-                                  ↳ Clients ({item.downlineCount || 0})
-                                </span>
-                              </button>
-                            ) : (
-                              <span>{item.username}</span>
-                            )}
-                            <span 
-                              onClick={() => { setSelectedUser(item); fetchUserStatement(item.username); }}
-                              className="w-4 h-4 bg-gray-800 hover:bg-blue-600 text-white rounded-full inline-flex items-center justify-center text-[10px] ml-1.5 cursor-pointer transition-colors no-underline"
-                              title="View Balance Report"
-                            >
-                              i
-                            </span>
-                          </div>
-                          <ul className="space-y-1.5 text-gray-700 text-[13px] font-medium">
-                            <li className="flex items-center gap-2">
-                              <span className="w-1.5 h-1.5 bg-gray-900 rounded-full"></span>
-                              Type {item.role === 'user' ? 'Bettor' : item.role}
-                            </li>
-                            <li className="flex items-center gap-2">
-                              <span className="w-1.5 h-1.5 bg-gray-900 rounded-full"></span>
-                              Cash {((item.walletBalance || 0) - (item.credit || 0)).toLocaleString()}
-                            </li>
-                            <li className="flex items-center gap-2">
-                              <span className="w-1.5 h-1.5 bg-gray-900 rounded-full"></span>
-                              Client (P/L){" "}
-                              <span className={`font-bold ${(item.clientPL || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                {(item.clientPL || 0) >= 0 ? `+${(item.clientPL || 0).toLocaleString()}` : (item.clientPL || 0).toLocaleString()}
-                              </span>
-                            </li>
-                            <li className="flex items-center gap-2">
-                              <span className="w-1.5 h-1.5 bg-gray-900 rounded-full"></span>
-                              Share {item.share || 0}
-                            </li>
-                            <li className="flex items-center gap-2">
-                              <span className="w-1.5 h-1.5 bg-gray-900 rounded-full"></span>
-                              Exposure 0
-                            </li>
-                            <li className="flex items-center gap-2">
-                              <span className="w-1.5 h-1.5 bg-gray-900 rounded-full"></span>
-                              Available Balance{" "}
-                              <span className={`font-bold ${(item.availableBalance || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                {(item.availableBalance || 0) >= 0 
-                                  ? `+${(item.availableBalance || 0).toLocaleString()}` 
-                                  : (item.availableBalance || 0).toLocaleString()}
-                              </span>
-                            </li>
-                            <li className="flex items-center gap-2 mt-2">
-                              <span className="w-1.5 h-1.5 bg-gray-900 rounded-full"></span>
-                              Options
-                              <div className="flex flex-wrap gap-1 ml-1">
-                                <button onClick={() => { setSelectedUser(item); setActiveTab("cash"); setIsLoadModalOpen(true); }} className="bg-[#fbbf24] hover:bg-yellow-500 text-white font-bold w-7 h-7 rounded-sm flex items-center justify-center transition-all shadow-sm" title="Cash/Credit">C</button>
-                                <button onClick={() => { setSelectedUser(item); setEditShare(item.share || "0"); setEditPassword(""); setEditAllowSettlement(item.allowSettlement !== false); setIsEditModalOpen(true); }} className="bg-[#1abc9c] hover:bg-[#16a085] text-white w-7 h-7 rounded-sm flex items-center justify-center transition-all shadow-sm" title="Edit"><Edit2 size={13} /></button>
-                                <button onClick={() => { setSelectedUser(item); fetchUserStatement(item.username); }} className="bg-[#3b82f6] hover:bg-blue-600 text-white font-bold w-7 h-7 rounded-sm flex items-center justify-center transition-all shadow-sm" title="Ledger">L</button>
-                                <button onClick={() => handleToggleStatus(item.username, item.status)} className={`font-bold w-7 h-7 rounded-sm flex items-center justify-center transition-all shadow-sm ${item.status === 'inactive' ? 'bg-gray-400 text-white' : 'bg-[#10b981] text-white hover:bg-green-600'}`} title={item.status === 'inactive' ? 'Activate' : 'Deactivate'}>A</button>
-                                {item.allowSettlement !== false && (
-                                  <button onClick={() => openSettleModal(item)} className="bg-[#f87171] hover:bg-red-500 text-white font-bold w-7 h-7 rounded-sm flex items-center justify-center transition-all shadow-sm" title="Settle P/L Account">S</button>
-                                )}
-                              </div>
-                            </li>
-                          </ul>
-                        </td>
-                        <td className="p-3 align-top text-gray-800 font-bold text-[15px] text-right">
-                          {item.credit?.toLocaleString() || '0'}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-          </div>
+          {/* Main Clients List Panel (BPExch UI) */}
+          <BpAccountsClientsPanel
+            roleType="admin"
+            users={users}
+            displayUsers={displayUsers}
+            currentParentInfo={currentParentInfo}
+            breadcrumbs={breadcrumbs}
+            isLoading={isLoading}
+            balancesLoaded={balancesLoaded}
+            isLoadingBalances={isLoadingBalances}
+            onLoadBalance={handleLoadBalance}
+            onDrillDown={(uname) => fetchUsers(uname)}
+            onInspectLedger={openLedgerModal}
+            onOpenNewUser={() => setIsModalOpen(true)}
+            onOpenCashCredit={openCashCreditModal}
+            onOpenEdit={(item) => {
+              setSelectedUser(item);
+              setEditShare(item.share || "0");
+              setEditPassword("");
+              setEditAllowSettlement(item.allowSettlement !== false);
+              setIsEditModalOpen(true);
+            }}
+            onToggleStatus={handleToggleStatus}
+            onOpenDelete={(item) => {
+              setUserToDelete(item);
+              setIsDeleteModalOpen(true);
+            }}
+            onOpenSettle={openSettleModal}
+            onOpenProfitLimits={() => setActiveReportType("Profit Limits")}
+            quickSearch={quickSearch}
+            onQuickSearchChange={setQuickSearch}
+            ledgerHref="/admin/account-ledger"
+            newUserLabel="New User"
+            showProfitLimits={true}
+            showSettleLegend={true}
+            defaultPanelTitle="Admin - Clients List | Default"
+          />
         </>
       ) : (
         renderReportUI()

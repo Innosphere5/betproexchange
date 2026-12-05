@@ -40,6 +40,40 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
   const [sessionUsername, setSessionUsername] = useState("");
   const [isFullBetListOpen, setIsFullBetListOpen] = useState(false);
   const [betListFilter, setBetListFilter] = useState("");
+  const [cancellingBetId, setCancellingBetId] = useState(null);
+
+  const handleCancelOpenBet = async (betId) => {
+    if (!betId || cancellingBetId) return;
+    setCancellingBetId(betId);
+    try {
+      const raw = localStorage.getItem("user_session");
+      const token = raw ? JSON.parse(raw).token : '';
+      if (!token) return;
+      const res = await fetch(`${getApiUrl()}/api/user/bets/${betId}/cancel`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (res.ok) {
+        setBetsData(prev => ({
+          ...prev,
+          openBets: (prev.openBets || []).filter(b => (b.id || b._id) !== betId)
+        }));
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('wallet-updated'));
+          window.dispatchEvent(new Event('bet-placed'));
+        }
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || "Failed to cancel open bet");
+      }
+    } catch (e) {
+      alert("Connection error cancelling open bet");
+    } finally {
+      setCancellingBetId(null);
+    }
+  };
 
   useEffect(() => {
     const raw = localStorage.getItem("user_session");
@@ -605,6 +639,8 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     socket.on('toss_settled', handleTossUpdate);
     socket.on('open_bet_matched', handleOpenBetMatched);
     socket.on('bet_placed', handleOpenBetMatched);
+    socket.on('bet_settled', handleOpenBetMatched);
+    socket.on('bet_cancelled', handleOpenBetMatched);
 
     return () => {
       if (typeof socket.emit === 'function') {
@@ -625,6 +661,8 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       socket.off('toss_settled', handleTossUpdate);
       socket.off('open_bet_matched', handleOpenBetMatched);
       socket.off('bet_placed', handleOpenBetMatched);
+      socket.off('bet_settled', handleOpenBetMatched);
+      socket.off('bet_cancelled', handleOpenBetMatched);
     };
   }, [socket, matchId]);
 
@@ -2237,10 +2275,11 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
               <CollapsibleMarketSection title={`Open Bets (${scopedOpenBets.length})`}>
                 <div className="bg-gray-100 flex items-center px-3 py-2 text-[11px] font-black text-gray-500 border-b border-gray-200 uppercase tracking-tight">
                   <div className="flex-[3]">Runner</div>
-                  <div className="w-16 text-center">Price</div>
-                  <div className="w-20 text-right">Size</div>
-                  <div className="w-20 text-center">Better</div>
-                  <div className="w-20 text-right">Master</div>
+                  <div className="w-14 sm:w-16 text-center">Price</div>
+                  <div className="w-16 sm:w-20 text-right">Size</div>
+                  <div className="w-16 sm:w-20 text-center">Better</div>
+                  <div className="w-16 sm:w-20 text-right">Master</div>
+                  <div className="w-10 text-right">Cancel</div>
                 </div>
                 {scopedOpenBets.length === 0 ? (
                   <div className="py-6 bg-white flex items-center justify-center text-[12px] text-gray-400 italic">
@@ -2248,19 +2287,41 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                   </div>
                 ) : (
                   <div className="divide-y divide-gray-100 bg-white">
-                    {scopedOpenBets.map((b, idx) => (
-                      <div
-                        key={b.id || idx}
-                        className={`flex items-center px-3 py-2 text-[12px] font-semibold transition-colors ${b.type === 'lay' ? 'bg-[#f8c9d4]/40 hover:bg-[#f8c9d4]/60' : 'bg-[#bbd9f9]/40 hover:bg-[#bbd9f9]/60'
-                          }`}
-                      >
-                        <div className="flex-[3] font-bold text-[#1c3246] truncate">{b.runner}</div>
-                        <div className="w-16 text-center text-gray-800 font-bold">{b.price}</div>
-                        <div className="w-20 text-right text-gray-800 font-bold">{Number(b.size).toLocaleString()}</div>
-                        <div className="w-20 text-center text-gray-700 truncate">{b.better}</div>
-                        <div className="w-20 text-right text-gray-700 truncate">{b.master}</div>
-                      </div>
-                    ))}
+                    {scopedOpenBets.map((b, idx) => {
+                      const betId = b.id || b._id;
+                      const isOwner = sessionUsername && String(b.better || '').trim().toLowerCase() === sessionUsername.trim().toLowerCase();
+                      return (
+                        <div
+                          key={betId || idx}
+                          className={`flex items-center px-3 py-2 text-[12px] font-semibold transition-colors ${b.type === 'lay' ? 'bg-[#f8c9d4]/40 hover:bg-[#f8c9d4]/60' : 'bg-[#bbd9f9]/40 hover:bg-[#bbd9f9]/60'
+                            }`}
+                        >
+                          <div className="flex-[3] font-bold text-[#1c3246] truncate">{b.runner}</div>
+                          <div className="w-14 sm:w-16 text-center text-gray-800 font-bold">{b.price}</div>
+                          <div className="w-16 sm:w-20 text-right text-gray-800 font-bold">{Number(b.size).toLocaleString()}</div>
+                          <div className="w-16 sm:w-20 text-center text-gray-700 truncate">{b.better}</div>
+                          <div className="w-16 sm:w-20 text-right text-gray-700 truncate">{b.master}</div>
+                          <div className="w-10 flex justify-end">
+                            {isOwner && betId && (
+                              <button
+                                type="button"
+                                onClick={() => handleCancelOpenBet(betId)}
+                                disabled={cancellingBetId === betId}
+                                className="text-red-600 hover:text-white hover:bg-red-600 border border-red-500 rounded p-1 font-bold transition-colors cursor-pointer disabled:opacity-50"
+                                title="Cancel open bet"
+                                aria-label="Cancel open bet"
+                              >
+                                {cancellingBetId === betId ? (
+                                  <span className="text-[10px] leading-none">...</span>
+                                ) : (
+                                  <X size={13} />
+                                )}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </CollapsibleMarketSection>

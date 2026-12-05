@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 import { getApiUrl } from "../../lib/apiConfig";
+import { logout } from "../../lib/auth";
 
 export default function AdminHeader({ setIsSidebarOpen }) {
   const pathname = usePathname();
@@ -46,7 +47,7 @@ export default function AdminHeader({ setIsSidebarOpen }) {
         const data = await walletRes.json();
         setWalletBalance(data.balance);
       } else if (walletRes.status === 401) {
-        router.replace('/login');
+        logout();
       }
 
       if (betsRes && betsRes.ok) {

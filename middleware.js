@@ -1,5 +1,41 @@
 import { NextResponse } from 'next/server';
 
+const SESSION_TTL_MS = 30 * 60 * 1000;
+
+function getTokenExpMs(token) {
+  if (!token || typeof token !== 'string') return null;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded));
+    return typeof payload?.exp === 'number' ? payload.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+function isMiddlewareSessionExpired(session) {
+  if (!session || !session.token) return true;
+  const candidates = [];
+  if (typeof session.expiresAt === 'number' && Number.isFinite(session.expiresAt)) {
+    candidates.push(session.expiresAt);
+  }
+  const tokenExp = getTokenExpMs(session.token);
+  if (typeof tokenExp === 'number' && Number.isFinite(tokenExp)) {
+    candidates.push(tokenExp);
+  }
+  if (session.loggedInAt) {
+    const loggedMs = new Date(session.loggedInAt).getTime();
+    if (Number.isFinite(loggedMs)) {
+      candidates.push(loggedMs + SESSION_TTL_MS);
+    }
+  }
+  if (candidates.length === 0) return true;
+  return Date.now() >= Math.min(...candidates);
+}
+
 // Routes only superadmins can access
 const SUPERADMIN_PATHS = ['/superadmin'];
 // Routes only admins can access
@@ -36,11 +72,19 @@ export function middleware(request) {
   const sessionCookie = request.cookies.get('user_session')?.value;
 
   let session = null;
+  let sessionExpired = false;
   if (sessionCookie) {
     try {
-      session = JSON.parse(sessionCookie);
+      const parsed = JSON.parse(sessionCookie);
+      if (isMiddlewareSessionExpired(parsed)) {
+        session = null;
+        sessionExpired = true;
+      } else {
+        session = parsed;
+      }
     } catch {
       session = null;
+      sessionExpired = true;
     }
   }
 
@@ -51,9 +95,13 @@ export function middleware(request) {
       return NextResponse.redirect(getRoleLandingUrl(session.role, request.url));
     }
     if (pathname === '/') {
-      return NextResponse.redirect(new URL('/login', request.url));
+      const response = NextResponse.redirect(new URL('/login', request.url));
+      if (sessionExpired) response.cookies.delete('user_session');
+      return response;
     }
-    return NextResponse.next();
+    const response = NextResponse.next();
+    if (sessionExpired) response.cookies.delete('user_session');
+    return response;
   }
 
   // No session for protected routes — redirect to login

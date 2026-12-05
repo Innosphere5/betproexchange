@@ -4,6 +4,7 @@ import { useState, useEffect, createContext, useContext } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import io from "socket.io-client";
 import { getApiUrl, isServerlessBackend, createMockSocket } from "../lib/apiConfig";
+import { getSession, logout } from "../lib/auth";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
 import NotificationPopup from "./NotificationPopup";
@@ -182,21 +183,16 @@ export default function DashboardLayout({ children }) {
 
   // ── Auth Guard ──────────────────────────────────────────────────────────────
   useEffect(() => {
-    const raw = localStorage.getItem("user_session");
-    if (!raw) {
-      router.replace("/login");
+    const session = getSession();
+    if (!session) {
+      logout();
       return;
     }
-    try {
-      const session = JSON.parse(raw);
-      if (session?.role === "admin") {
-        router.replace("/admin/dashboard");
-        return;
-      }
-      setIsAuthorized(true);
-    } catch {
-      router.replace("/login");
+    if (session?.role === "admin") {
+      router.replace("/admin/dashboard");
+      return;
     }
+    setIsAuthorized(true);
   }, [router]);
   // ────────────────────────────────────────────────────────────────────────────
 
@@ -213,7 +209,7 @@ export default function DashboardLayout({ children }) {
         setWalletBalance(data.balance);
         setCreditBalance(data.credit);
       } else if (res.status === 401) {
-        router.replace('/login');
+        logout();
       }
     } catch (err) {
       console.error("Failed to fetch wallet:", err);
@@ -287,10 +283,18 @@ export default function DashboardLayout({ children }) {
       socket.on('bet_settled', (data) => {
         setNotification(data);
         fetchWallet();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('bet-placed'));
+          window.dispatchEvent(new Event('wallet-updated'));
+        }
       });
 
       socket.on('open_bet_matched', () => {
         fetchWallet();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('bet-placed'));
+          window.dispatchEvent(new Event('wallet-updated'));
+        }
       });
 
       socket.on('wallet_updated', (data) => {

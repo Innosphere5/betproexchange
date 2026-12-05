@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { getSession, logout } from "../../lib/auth";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import AdminHeader from "../../components/admin/AdminHeader";
 
@@ -11,21 +12,16 @@ export default function AdminLayout({ children }) {
   const router = useRouter();
 
   useEffect(() => {
-    const raw = localStorage.getItem("user_session");
-    if (!raw) {
-      router.replace("/login");
+    const session = getSession();
+    if (!session) {
+      logout();
       return;
     }
-    try {
-      const session = JSON.parse(raw);
-      if (session?.role !== "admin") {
-        router.replace("/dashboard");
-        return;
-      }
-      setIsAuthorized(true);
-    } catch (e) {
-      router.replace("/login");
+    if (session?.role !== "admin") {
+      router.replace("/dashboard");
+      return;
     }
+    setIsAuthorized(true);
   }, [router]);
 
   if (!isAuthorized) {

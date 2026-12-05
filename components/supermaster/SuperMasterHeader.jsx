@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 import { getApiUrl } from "../../lib/apiConfig";
+import { logout } from "../../lib/auth";
 
 export default function SuperMasterHeader({ setIsSidebarOpen }) {
   const pathname = usePathname();
@@ -38,6 +39,8 @@ export default function SuperMasterHeader({ setIsSidebarOpen }) {
       if (res.ok) {
         const data = await res.json();
         setWalletBalance(data.balance);
+      } else if (res.status === 401) {
+        logout();
       }
     } catch (err) {
       console.error("Failed to fetch wallet:", err);

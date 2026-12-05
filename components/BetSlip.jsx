@@ -94,7 +94,15 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
     updateCalculations(next, odds);
   };
 
-  const isOddsAltered = selection?.price !== undefined && parseFloat(odds) !== parseFloat(selection?.price);
+  const parsedOdds = parseFloat(odds);
+  const liveMarketPrice = parseFloat(selection?.price);
+  const isLineMarketSlip = selection?.marketType === 'betfair_fancy';
+  const isOddsAltered = selection?.price !== undefined && Number.isFinite(parsedOdds) && Number.isFinite(liveMarketPrice) && Math.abs(parsedOdds - liveMarketPrice) > 0.001;
+  const willQueueAsOpen = isOddsAltered && (
+    isLineMarketSlip
+      ? parsedOdds !== liveMarketPrice
+      : (type === 'lay' ? parsedOdds < liveMarketPrice - 0.001 : parsedOdds > liveMarketPrice + 0.001)
+  );
 
   if (!selection) return null;
 
@@ -196,7 +204,7 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
               BetFair Fancy
             </span>
           )}
-          {isOddsAltered && (
+          {willQueueAsOpen && (
             <span
               className="bg-amber-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider"
               title={type === 'lay'
@@ -322,9 +330,9 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
           <button
             onClick={handleSubmit}
             disabled={isSubmitting}
-            className={`flex-1 ${isOddsAltered ? 'bg-[#ff9900] hover:bg-[#e08800]' : 'bg-[#00c766] hover:bg-[#00a857]'} text-white font-black py-2 rounded-sm text-[13px] shadow-sm uppercase active:scale-95 transition-transform disabled:opacity-60 cursor-pointer`}
+            className={`flex-1 ${willQueueAsOpen ? 'bg-[#ff9900] hover:bg-[#e08800]' : 'bg-[#00c766] hover:bg-[#00a857]'} text-white font-black py-2 rounded-sm text-[13px] shadow-sm uppercase active:scale-95 transition-transform disabled:opacity-60 cursor-pointer`}
           >
-            {isSubmitting ? "Placing..." : (isOddsAltered ? "Place Open Bet" : "Submit")}
+            {isSubmitting ? "Placing..." : (willQueueAsOpen ? "Place Open Bet" : "Submit")}
           </button>
         </div>
       </div>

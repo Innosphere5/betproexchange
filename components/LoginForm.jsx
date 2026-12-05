@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { User, Lock, AlertCircle } from 'lucide-react';
 import Image from 'next/image';
 import { getApiUrl } from "../lib/apiConfig";
+import { SESSION_TTL_MS } from "../lib/auth";
 
 export default function LoginForm() {
   const [username, setUsername] = useState('');
@@ -28,22 +29,27 @@ export default function LoginForm() {
         const data = await response.json();
 
         if (response.ok) {
+          const nowMs = Date.now();
+          const expiresAtMs = (typeof data.expiresAt === 'number' && Number.isFinite(data.expiresAt))
+            ? data.expiresAt
+            : (nowMs + SESSION_TTL_MS);
+
           const sessionData = {
             token: data.token,
             username: data.user.username,
             role: data.user.role,
             share: data.user.share || 0,
-            loggedInAt: new Date().toISOString()
+            loggedInAt: new Date(nowMs).toISOString(),
+            expiresAt: expiresAtMs
           };
 
           // Save to localStorage for client-side access
           localStorage.setItem('user_session', JSON.stringify(sessionData));
 
           // Save to cookie so Next.js middleware can read it server-side
-          // Expires in 7 days, SameSite=Lax for safety
-          const expires = new Date();
-          expires.setDate(expires.getDate() + 7);
-          document.cookie = `user_session=${encodeURIComponent(JSON.stringify(sessionData))}; expires=${expires.toUTCString()}; path=/; SameSite=Lax`;
+          // Strict 30-minute expiration matching JWT & session TTL
+          const expires = new Date(expiresAtMs);
+          document.cookie = `user_session=${encodeURIComponent(JSON.stringify(sessionData))}; expires=${expires.toUTCString()}; max-age=1800; path=/; SameSite=Lax`;
 
           // Redirect based on role using replace so /login is not left in history
           if (data.user.role === 'superadmin') {
