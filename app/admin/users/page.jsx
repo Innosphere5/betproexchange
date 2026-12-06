@@ -10,7 +10,13 @@ import EditClientModal from "@/components/EditClientModal";
 import UserProfitLimitsTable from "@/components/UserProfitLimitsTable";
 import BpAccountsClientsPanel from "@/components/BpAccountsClientsPanel";
 import { logout } from "@/lib/auth";
-import { readCachedDownlineAccounts, writeCachedDownlineAccounts, invalidateCachedDownlineAccounts } from "@/lib/accountsCache";
+import {
+  readCachedDownlineAccounts,
+  writeCachedDownlineAccounts,
+  readCachedDownlineBalances,
+  writeCachedDownlineBalances,
+  invalidateCachedDownlineAccounts,
+} from "@/lib/accountsCache";
 import {
   readCachedReport,
   writeCachedReport,
@@ -357,7 +363,17 @@ export default function AdminUsers() {
     setActiveParentUsername(targetUsername || null);
 
     if (includeBalances) {
-      setIsLoadingBalances(true);
+      const cachedBal = readCachedDownlineBalances(targetUsername);
+      if (cachedBal) {
+        setUsers(cachedBal.users || []);
+        setBreadcrumbs(cachedBal.breadcrumbs || []);
+        setCurrentParentInfo(cachedBal.parentInfo || null);
+        setBalancesLoaded(true);
+        setIsLoadingBalances(false);
+        setIsLoading(false);
+      } else {
+        setIsLoadingBalances(true);
+      }
     } else {
       setBalancesLoaded(false);
       const cached = readCachedDownlineAccounts(targetUsername);
@@ -393,12 +409,18 @@ export default function AdminUsers() {
         setCurrentParentInfo(nextParentInfo);
         if (includeBalances) {
           setBalancesLoaded(true);
+          writeCachedDownlineBalances(targetUsername, {
+            users: nextUsers,
+            breadcrumbs: nextBreadcrumbs,
+            parentInfo: nextParentInfo,
+          });
+        } else {
+          writeCachedDownlineAccounts(targetUsername, {
+            users: nextUsers,
+            breadcrumbs: nextBreadcrumbs,
+            parentInfo: nextParentInfo,
+          });
         }
-        writeCachedDownlineAccounts(targetUsername, {
-          users: nextUsers,
-          breadcrumbs: nextBreadcrumbs,
-          parentInfo: nextParentInfo,
-        });
       } else if (res.status === 401 || data.error === 'User not found' || data.error === 'Token is not valid') {
         console.warn("Session invalid or user not found. Redirecting to login...");
         logout();

@@ -124,7 +124,7 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
 
     setIsSubmitting(true);
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    const timeoutId = setTimeout(() => controller.abort(), 25000);
 
     try {
       const session = JSON.parse(localStorage.getItem('user_session') || '{}');
