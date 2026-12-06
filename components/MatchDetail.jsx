@@ -1252,13 +1252,6 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
           return (
             <div>
-              {/* Stale score warning banner — shown when OddsPapi source hasn't updated in >90s */}
-              {showLiveMarkets && scoreAgeSec > 90 && actualMatch?.status === 'live' && (
-                <div className="flex items-center gap-2 px-3 py-1 bg-red-900/80 border-t border-red-500/40 text-red-300 text-[10px] font-bold animate-pulse">
-                  <span>⚠️</span>
-                  <span>SCORE DELAYED — Source last updated {Math.floor(scoreAgeSec / 60)}m {scoreAgeSec % 60}s ago. Live feed may be lagging.</span>
-                </div>
-              )}
               <div className="flex items-center justify-between px-3 sm:px-4 py-2 bg-[#0e1f2c] border-t border-white/10 text-white">
                 <div className="flex flex-col gap-0.5">
                   <div className="flex items-center gap-3 flex-wrap">
@@ -1287,20 +1280,6 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                     {Number(rrr) > 0 && (
                       <span className="text-amber-400 font-extrabold">RRR: {rrr}</span>
                     )}
-                    {/* Score staleness indicator — shows when OddsPapi source is delayed */}
-                    {showLiveMarkets && actualMatch?.status === 'live' && (() => {
-                      if (scoreAgeSec <= 10) return null;
-                      const isStale = scoreAgeSec > 60;
-                      const isWarn = scoreAgeSec > 30;
-                      const label = scoreAgeSec >= 60
-                        ? `⚠️ Score ${Math.floor(scoreAgeSec / 60)}m${scoreAgeSec % 60}s ago`
-                        : `⏱ ${scoreAgeSec}s ago`;
-                      return (
-                        <span className={`font-bold ${isStale ? 'text-red-400 animate-pulse' : isWarn ? 'text-amber-400' : 'text-gray-400'}`}>
-                          {label}
-                        </span>
-                      );
-                    })()}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 text-xs font-black uppercase text-[#00e676]">

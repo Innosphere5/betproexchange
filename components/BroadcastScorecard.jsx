@@ -683,11 +683,6 @@ export default function BroadcastScorecard({ actualMatch, scoreAgeSec = 0 }) {
                   </span>
                 </div>
               )}
-              {scoreAgeSec > 60 && actualMatch?.status === "live" && (
-                <div className="text-[10px] text-rose-300 font-bold">
-                  Feed updated {Math.floor(scoreAgeSec / 60)}m {scoreAgeSec % 60}s ago
-                </div>
-              )}
             </div>
           )}
         </>
