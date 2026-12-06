@@ -10,6 +10,14 @@ import UserProfitLimitsTable from "@/components/UserProfitLimitsTable";
 import BpAccountsClientsPanel from "@/components/BpAccountsClientsPanel";
 import { logout } from "@/lib/auth";
 import { readCachedDownlineAccounts, writeCachedDownlineAccounts, invalidateCachedDownlineAccounts } from "@/lib/accountsCache";
+import {
+  readCachedReport,
+  writeCachedReport,
+  invalidateCachedReports,
+  mapFinalSheetToUsersState,
+  mapDailyReportToUsersState,
+  prefetchAdminWorkspace,
+} from "@/lib/reportsCache";
 
 export default function MasterUsers() {
   const searchParams = useSearchParams();
@@ -132,6 +140,7 @@ export default function MasterUsers() {
         setSettleAmount("");
         setSelectedUser(null);
         invalidateCachedDownlineAccounts();
+        invalidateCachedReports();
         fetchUsers(activeParentUsername, { includeBalances: balancesLoaded });
         window.dispatchEvent(new Event('wallet-updated'));
       } else {
@@ -173,34 +182,42 @@ export default function MasterUsers() {
   const [transactionDetails, setTransactionDetails] = useState([]);
   const [isDetailsLoading, setIsDetailsLoading] = useState(false);
 
-  const fetchFinalSheet = async () => {
-    setIsFinalSheetLoading(true);
+  const fetchFinalSheet = async (periodOverride = null) => {
+    const effectivePeriod = periodOverride || reportPeriod;
+    const filterParams = {
+      reportType: effectivePeriod,
+      date: effectivePeriod === 'daily' ? selectedDate : undefined,
+      month: effectivePeriod === 'monthly' ? selectedMonth : undefined,
+      year: effectivePeriod === 'yearly' ? selectedYear : undefined,
+      startDate: effectivePeriod === 'range' ? startDate : undefined,
+      endDate: effectivePeriod === 'range' ? endDate : undefined,
+    };
+    const cached = readCachedReport("final-sheet", filterParams);
+    if (cached) {
+      setFinalSheetData(mapFinalSheetToUsersState(cached));
+      setIsFinalSheetLoading(false);
+    } else {
+      setIsFinalSheetLoading(true);
+    }
     const token = getAuthToken();
+    if (!token) {
+      setIsFinalSheetLoading(false);
+      return;
+    }
     try {
-      let url = `${getApiUrl()}/api/admin/final-sheet?reportType=${reportPeriod}`;
-      if (reportPeriod === 'daily') url += `&date=${selectedDate}`;
-      else if (reportPeriod === 'monthly') url += `&month=${selectedMonth}`;
-      else if (reportPeriod === 'yearly') url += `&year=${selectedYear}`;
-      else if (reportPeriod === 'range') url += `&startDate=${startDate}&endDate=${endDate}`;
+      let url = `${getApiUrl()}/api/admin/final-sheet?reportType=${effectivePeriod}`;
+      if (effectivePeriod === 'daily') url += `&date=${selectedDate}`;
+      else if (effectivePeriod === 'monthly') url += `&month=${selectedMonth}`;
+      else if (effectivePeriod === 'yearly') url += `&year=${selectedYear}`;
+      else if (effectivePeriod === 'range') url += `&startDate=${startDate}&endDate=${endDate}`;
 
       const res = await fetch(url, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await res.json();
       if (res.ok) {
-        // Map greenEntries/redEntries from API into the accounts format the UI expects
-        const accounts = [];
-        if (data.greenEntries) {
-          data.greenEntries.forEach(e => {
-            accounts.push({ name: e.accountName, net: e.amount, role: e.role });
-          });
-        }
-        if (data.redEntries) {
-          data.redEntries.forEach(e => {
-            accounts.push({ name: e.accountName, net: -e.amount, role: e.role });
-          });
-        }
-        setFinalSheetData({ ...data, accounts });
+        writeCachedReport("final-sheet", filterParams, data);
+        setFinalSheetData(mapFinalSheetToUsersState(data));
       }
     } catch (err) {
       console.error("Error fetching final sheet:", err);
@@ -209,24 +226,42 @@ export default function MasterUsers() {
     }
   };
 
-  const fetchDailyReport = async () => {
-    setReportLoading(true);
+  const fetchDailyReport = async (periodOverride = null) => {
+    const effectivePeriod = periodOverride || reportPeriod;
+    const filterParams = {
+      reportType: effectivePeriod,
+      date: effectivePeriod === 'daily' ? selectedDate : undefined,
+      month: effectivePeriod === 'monthly' ? selectedMonth : undefined,
+      year: effectivePeriod === 'yearly' ? selectedYear : undefined,
+      startDate: effectivePeriod === 'range' ? startDate : undefined,
+      endDate: effectivePeriod === 'range' ? endDate : undefined,
+    };
+    const cached = readCachedReport("daily-report", filterParams);
+    if (cached) {
+      setDailyReportData(mapDailyReportToUsersState(cached));
+      setReportLoading(false);
+    } else {
+      setReportLoading(true);
+    }
     const token = getAuthToken();
+    if (!token) {
+      setReportLoading(false);
+      return;
+    }
     try {
-      let url = `${getApiUrl()}/api/admin/daily-report?reportType=${reportPeriod}`;
-      if (reportPeriod === 'daily') url += `&date=${selectedDate}`;
-      else if (reportPeriod === 'monthly') url += `&month=${selectedMonth}`;
-      else if (reportPeriod === 'yearly') url += `&year=${selectedYear}`;
-      else if (reportPeriod === 'range') url += `&startDate=${startDate}&endDate=${endDate}`;
+      let url = `${getApiUrl()}/api/admin/daily-report?reportType=${effectivePeriod}`;
+      if (effectivePeriod === 'daily') url += `&date=${selectedDate}`;
+      else if (effectivePeriod === 'monthly') url += `&month=${selectedMonth}`;
+      else if (effectivePeriod === 'yearly') url += `&year=${selectedYear}`;
+      else if (effectivePeriod === 'range') url += `&startDate=${startDate}&endDate=${endDate}`;
 
       const res = await fetch(url, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await res.json();
       if (res.ok) {
-        const profit = (data.greenEntries || []).map(e => ({ name: e.accountName, amount: e.amount, role: e.role, parent: e.parentName || 'None', breakdown: e.breakdown }));
-        const loss = (data.redEntries || []).map(e => ({ name: e.accountName, amount: e.amount, role: e.role, parent: e.parentName || 'None', breakdown: e.breakdown }));
-        setDailyReportData({ ...data, profit, loss });
+        writeCachedReport("daily-report", filterParams, data);
+        setDailyReportData(mapDailyReportToUsersState(data));
       }
     } catch (err) {
       console.error("Error fetching daily report:", err);
@@ -279,8 +314,16 @@ export default function MasterUsers() {
         setReportLoading(false);
       }
     } else if (activeReportType === "Final Sheet") {
-      if (reportPeriod !== "all") setReportPeriod("all");
-      fetchFinalSheet();
+      if (reportPeriod !== "all") {
+        const cached = readCachedReport("final-sheet", { reportType: "all" });
+        if (cached) {
+          setFinalSheetData(mapFinalSheetToUsersState(cached));
+          setIsFinalSheetLoading(false);
+        }
+        setReportPeriod("all");
+        return;
+      }
+      fetchFinalSheet("all");
     } else if (activeReportType === "Daily Report") {
       fetchDailyReport();
     }
@@ -379,6 +422,8 @@ export default function MasterUsers() {
     } else {
       fetchUsers();
     }
+    const token = getAuthToken();
+    if (token) prefetchAdminWorkspace(token, { date: selectedDate });
   }, [searchParams]);
 
   const handleSearchSubmit = (overrideQuery) => {
@@ -445,6 +490,7 @@ export default function MasterUsers() {
         setNewBalanceType("cash");
         setAllowSettlement(true);
         invalidateCachedDownlineAccounts();
+        invalidateCachedReports();
         fetchUsers(activeParentUsername, { includeBalances: balancesLoaded });
         window.dispatchEvent(new Event('wallet-updated'));
       } else {
@@ -495,6 +541,7 @@ export default function MasterUsers() {
         setWithdrawDescription("");
         setSelectedUser(null);
         invalidateCachedDownlineAccounts();
+        invalidateCachedReports();
         fetchUsers(activeParentUsername, { includeBalances: balancesLoaded });
         window.dispatchEvent(new Event('wallet-updated'));
       } else {
@@ -526,6 +573,7 @@ export default function MasterUsers() {
         setIsDeleteModalOpen(false);
         setUserToDelete(null);
         invalidateCachedDownlineAccounts();
+        invalidateCachedReports();
         fetchUsers(activeParentUsername, { includeBalances: balancesLoaded });
       } else {
         alert(data.error || "Failed to delete player");
@@ -564,6 +612,7 @@ export default function MasterUsers() {
         setEditPassword("");
         setSelectedUser(null);
         invalidateCachedDownlineAccounts();
+        invalidateCachedReports();
         fetchUsers(activeParentUsername, { includeBalances: balancesLoaded });
       } else {
         alert(data.error || "Failed to update user");
@@ -1115,6 +1164,7 @@ export default function MasterUsers() {
         user={selectedUser}
         onUserUpdated={() => {
           invalidateCachedDownlineAccounts();
+        invalidateCachedReports();
           fetchUsers(activeParentUsername, { includeBalances: balancesLoaded });
         }}
         currentRole="master"

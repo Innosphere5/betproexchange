@@ -5,6 +5,11 @@ import { Filter, Calendar, Layout, List, CheckSquare, X, TrendingUp, TrendingDow
 import { getApiUrl } from "@/lib/apiConfig";
 import FinalSheet from "@/components/FinalSheet";
 import AccountLedger from "@/components/AccountLedger";
+import {
+  readCachedReport,
+  writeCachedReport,
+  prefetchAdminWorkspace,
+} from "@/lib/reportsCache";
 
 export default function SuperMasterReports() {
   const [activeReport, setActiveReport] = useState("Daily Report");
@@ -34,21 +39,41 @@ export default function SuperMasterReports() {
     }
   };
 
-  const fetchFinalSheet = async () => {
-    setIsLoading(true);
+  const fetchFinalSheet = async (periodOverride = null) => {
+    const effectivePeriod = periodOverride || reportPeriod;
+    const filterParams = {
+      reportType: effectivePeriod,
+      date: effectivePeriod === 'daily' ? selectedDate : undefined,
+      month: effectivePeriod === 'monthly' ? selectedMonth : undefined,
+      year: effectivePeriod === 'yearly' ? selectedYear : undefined,
+      startDate: effectivePeriod === 'range' ? startDate : undefined,
+      endDate: effectivePeriod === 'range' ? endDate : undefined,
+    };
+    const cached = readCachedReport("final-sheet", filterParams);
+    if (cached) {
+      setFinalSheetData(cached);
+      setIsLoading(false);
+    } else {
+      setIsLoading(true);
+    }
     const token = getAuthToken();
+    if (!token) {
+      setIsLoading(false);
+      return;
+    }
     try {
-      let url = `${getApiUrl()}/api/admin/final-sheet?reportType=${reportPeriod}`;
-      if (reportPeriod === 'daily') url += `&date=${selectedDate}`;
-      else if (reportPeriod === 'monthly') url += `&month=${selectedMonth}`;
-      else if (reportPeriod === 'yearly') url += `&year=${selectedYear}`;
-      else if (reportPeriod === 'range') url += `&startDate=${startDate}&endDate=${endDate}`;
+      let url = `${getApiUrl()}/api/admin/final-sheet?reportType=${effectivePeriod}`;
+      if (effectivePeriod === 'daily') url += `&date=${selectedDate}`;
+      else if (effectivePeriod === 'monthly') url += `&month=${selectedMonth}`;
+      else if (effectivePeriod === 'yearly') url += `&year=${selectedYear}`;
+      else if (effectivePeriod === 'range') url += `&startDate=${startDate}&endDate=${endDate}`;
 
       const res = await fetch(url, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await res.json();
       if (res.ok) {
+        writeCachedReport("final-sheet", filterParams, data);
         setFinalSheetData(data);
       }
     } catch (err) {
@@ -58,21 +83,41 @@ export default function SuperMasterReports() {
     }
   };
 
-  const fetchDailyReport = async () => {
-    setIsLoading(true);
+  const fetchDailyReport = async (periodOverride = null) => {
+    const effectivePeriod = periodOverride || reportPeriod;
+    const filterParams = {
+      reportType: effectivePeriod,
+      date: effectivePeriod === 'daily' ? selectedDate : undefined,
+      month: effectivePeriod === 'monthly' ? selectedMonth : undefined,
+      year: effectivePeriod === 'yearly' ? selectedYear : undefined,
+      startDate: effectivePeriod === 'range' ? startDate : undefined,
+      endDate: effectivePeriod === 'range' ? endDate : undefined,
+    };
+    const cached = readCachedReport("daily-report", filterParams);
+    if (cached) {
+      setDailyReportData(cached);
+      setIsLoading(false);
+    } else {
+      setIsLoading(true);
+    }
     const token = getAuthToken();
+    if (!token) {
+      setIsLoading(false);
+      return;
+    }
     try {
-      let url = `${getApiUrl()}/api/admin/daily-report?reportType=${reportPeriod}`;
-      if (reportPeriod === 'daily') url += `&date=${selectedDate}`;
-      else if (reportPeriod === 'monthly') url += `&month=${selectedMonth}`;
-      else if (reportPeriod === 'yearly') url += `&year=${selectedYear}`;
-      else if (reportPeriod === 'range') url += `&startDate=${startDate}&endDate=${endDate}`;
+      let url = `${getApiUrl()}/api/admin/daily-report?reportType=${effectivePeriod}`;
+      if (effectivePeriod === 'daily') url += `&date=${selectedDate}`;
+      else if (effectivePeriod === 'monthly') url += `&month=${selectedMonth}`;
+      else if (effectivePeriod === 'yearly') url += `&year=${selectedYear}`;
+      else if (effectivePeriod === 'range') url += `&startDate=${startDate}&endDate=${endDate}`;
 
       const res = await fetch(url, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await res.json();
       if (res.ok) {
+        writeCachedReport("daily-report", filterParams, data);
         setDailyReportData(data);
       }
     } catch (err) {
@@ -83,14 +128,25 @@ export default function SuperMasterReports() {
   };
 
   const fetchCommissionReport = async () => {
-    setIsLoading(true);
+    const cached = readCachedReport("commission-report", { reportType: "commission" });
+    if (cached && Array.isArray(cached)) {
+      setCommissionData(cached);
+      setIsLoading(false);
+    } else {
+      setIsLoading(true);
+    }
     const token = getAuthToken();
+    if (!token) {
+      setIsLoading(false);
+      return;
+    }
     try {
       const res = await fetch(`${getApiUrl()}/api/admin/commission-report`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await res.json();
       if (res.ok) {
+        writeCachedReport("commission-report", { reportType: "commission" }, data);
         setCommissionData(data);
       }
     } catch (err) {
@@ -101,13 +157,25 @@ export default function SuperMasterReports() {
   };
 
   useEffect(() => {
+    const token = getAuthToken();
+    if (token) prefetchAdminWorkspace(token, { date: selectedDate });
+  }, []);
+
+  useEffect(() => {
     if (activeReport === "Final Sheet") {
-      setReportPeriod("all");
-      fetchFinalSheet();
+      if (reportPeriod !== "all") {
+        const cached = readCachedReport("final-sheet", { reportType: "all" });
+        if (cached) {
+          setFinalSheetData(cached);
+          setIsLoading(false);
+        }
+        setReportPeriod("all");
+        return;
+      }
+      fetchFinalSheet("all");
     } else if (activeReport === "Commission Report") {
       fetchCommissionReport();
     } else if (activeReport === "Daily Report") {
-      setReportPeriod("daily");
       fetchDailyReport();
     }
   }, [activeReport, selectedDate, selectedMonth, selectedYear, reportPeriod, startDate, endDate]);
