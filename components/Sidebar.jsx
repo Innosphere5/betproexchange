@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useState } from "react";
 import Link from "next/link";
 import { useDashboard } from "./DashboardLayout"; // Assuming Sidebar is updated to use context
+import { isWithinTodayTomorrowOrLive } from "../lib/matchFormat";
 
 // Base Icons
 const CricketIcon = () => (
@@ -82,8 +83,9 @@ export default function Sidebar({ isOpen, setIsOpen, onSelectMatch }) {
 
   const dynamicNavItems = navItems.map(item => {
     if (item.label === "Cricket") {
+      const now = new Date();
       const activeMatches = (cricketMatches || []).filter(m => {
-        return m.status !== 'completed' && !m.winner && !m.isCompleted;
+        return m.status !== 'completed' && !m.winner && !m.isCompleted && isWithinTodayTomorrowOrLive(m, now);
       });
 
       // Prioritize LIVE matches at the top of the sidebar

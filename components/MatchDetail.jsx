@@ -7,7 +7,7 @@ import { isTestMatchFormat, getDefaultTiedMatchMarket } from "../lib/matchFormat
 import BroadcastScorecard from "./BroadcastScorecard";
 
 export default function MatchDetail({ matchId, onSelectOutcome }) {
-  const { cricketMatches, socket, goToHome } = useDashboard();
+  const { cricketMatches, socket, goToHome, setCurrentMatchMatchedCount } = useDashboard();
   const [exposureData, setExposureData] = useState(null);
   const [tossExposure, setTossExposure] = useState(null);
   const [userRole, setUserRole] = useState(null);
@@ -89,8 +89,10 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
   const isAdmin = ['superadmin', 'admin', 'master', 'supermaster'].includes(userRole);
 
   // Fetch real-time match bets & runner profit/loss exposure for all users (Features 1 & 2)
+  const betsFetchingRef = useRef(false);
   const fetchBetsAndExposure = async () => {
-    if (!matchId) return;
+    if (!matchId || betsFetchingRef.current) return;
+    betsFetchingRef.current = true;
     try {
       const raw = localStorage.getItem("user_session");
       const parsed = raw ? JSON.parse(raw) : {};
@@ -116,23 +118,63 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       }
     } catch (err) {
       // Gracefully silent on transient polling disconnects
+    } finally {
+      betsFetchingRef.current = false;
     }
   };
 
   useEffect(() => {
+    if (typeof setCurrentMatchMatchedCount === 'function') {
+      setCurrentMatchMatchedCount(Array.isArray(betsData?.matchedBets) ? betsData.matchedBets.length : 0);
+    }
+  }, [betsData?.matchedBets, matchId, setCurrentMatchMatchedCount]);
+
+  useEffect(() => {
     fetchBetsAndExposure();
     const interval = setInterval(fetchBetsAndExposure, 4000);
-    const handleRefresh = () => fetchBetsAndExposure();
+    const isSameMatchId = (a, b) => {
+      if (!a || !b) return false;
+      const sa = String(a).trim().toLowerCase().replace(/^id/, '');
+      const sb = String(b).trim().toLowerCase().replace(/^id/, '');
+      return sa === sb;
+    };
+    const upsertBetItem = (list = [], item) => {
+      if (!item?.id) return list;
+      const exists = list.some(b => String(b.id || b._id) === String(item.id));
+      if (exists) return list.map(b => (String(b.id || b._id) === String(item.id) ? item : b));
+      return [item, ...list];
+    };
+    const handleRefresh = (e) => {
+      const detail = e?.detail;
+      if (detail?.formattedBet && isSameMatchId(detail.matchId, matchId)) {
+        const item = detail.formattedBet;
+        const isOpen = detail.isOpenBet || ['open', 'unmatched', 'pending'].includes(String(item.status || '').toLowerCase());
+        setBetsData(prev => ({
+          ...prev,
+          openBets: isOpen ? upsertBetItem(prev.openBets, item) : prev.openBets,
+          matchedBets: !isOpen ? upsertBetItem(prev.matchedBets, item) : prev.matchedBets,
+          ...(!isAdmin && detail.exposure ? {
+            exposure: detail.exposure,
+            userExposure: detail.userExposure || detail.exposure,
+            tossExposure: detail.tossExposure || prev.tossExposure,
+            exposureByMarket: detail.exposureByMarket || prev.exposureByMarket,
+          } : {}),
+        }));
+        if (isAdmin) {
+          fetchBetsAndExposure();
+        }
+        return;
+      }
+      fetchBetsAndExposure();
+    };
 
     window.addEventListener('bet-placed', handleRefresh);
-    window.addEventListener('wallet-updated', handleRefresh);
 
     return () => {
       clearInterval(interval);
       window.removeEventListener('bet-placed', handleRefresh);
-      window.removeEventListener('wallet-updated', handleRefresh);
     };
-  }, [matchId]);
+  }, [matchId, isAdmin]);
 
   // Admin exposure fallback
   useEffect(() => {
@@ -617,11 +659,21 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
     const handleOpenBetMatched = (data) => {
       if (isSameMatch(data?.matchId, matchId)) {
-        fetchBetsAndExposure();
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new Event('bet-placed'));
-          window.dispatchEvent(new Event('wallet-updated'));
+        if (data?.formattedBet) {
+          const item = data.formattedBet;
+          const isOpen = data.isOpenBet || ['open', 'unmatched', 'pending'].includes(String(item.status || '').toLowerCase());
+          setBetsData(prev => {
+            const existsOpen = (prev.openBets || []).some(b => String(b.id || b._id) === String(item.id));
+            const existsMatched = (prev.matchedBets || []).some(b => String(b.id || b._id) === String(item.id));
+            if (existsOpen || existsMatched) return prev;
+            return {
+              ...prev,
+              openBets: isOpen ? [item, ...(prev.openBets || [])] : prev.openBets,
+              matchedBets: !isOpen ? [item, ...(prev.matchedBets || [])] : prev.matchedBets,
+            };
+          });
         }
+        fetchBetsAndExposure();
       }
     };
 

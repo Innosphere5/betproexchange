@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useDashboard } from "./DashboardLayout";
 import MatchDetail from "./MatchDetail";
 import RightPanel from "./RightPanel";
-import { isTestMatchFormat } from "../lib/matchFormat";
+import { isTestMatchFormat, isWithinTodayTomorrowOrLive } from "../lib/matchFormat";
 
 // --- Inline SVGs ---
 const CricketIcon = () => (
@@ -64,8 +64,10 @@ export default function DashboardContent() {
     }
     const seen = new Set();
     const activeOnly = [];
+    const now = new Date();
     for (const m of cricketMatches || []) {
       if (!m || m.status === 'completed' || m.status === 'resulted' || m.winner || m.isCompleted) continue;
+      if (!isWithinTodayTomorrowOrLive(m, now)) continue;
       const k = normalizeMatchKey(m.matchId || m.id);
       if (!k || completedKeySet.has(k) || seen.has(k)) continue;
       seen.add(k);

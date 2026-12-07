@@ -9,6 +9,7 @@ import Sidebar from "./Sidebar";
 import Header from "./Header";
 import NotificationPopup from "./NotificationPopup";
 import BetSlip from "./BetSlip";
+import { isWithinTodayTomorrowOrLive } from "../lib/matchFormat";
 
 // Create a context for dashboard state
 export const DashboardContext = createContext();
@@ -24,8 +25,11 @@ export const useDashboard = () => {
             cricketMatches: [],
             walletBalance: 0,
             creditBalance: 0,
+            currentMatchMatchedCount: 0,
             socket: null,
             fetchWallet: () => {},
+            updateWalletBalance: () => {},
+            setCurrentMatchMatchedCount: () => {},
             handleSelectMatch: () => {},
             handleSelectOutcome: () => {},
             clearBetSelection: () => {},
@@ -56,9 +60,10 @@ const isMatchCompletedOrEnded = (m) =>
 
 const filterActiveMatches = (list) => {
   if (!Array.isArray(list)) return [];
+  const now = new Date();
   const byId = new Map();
   for (const m of list) {
-    if (!m || isMatchCompletedOrEnded(m)) continue;
+    if (!m || isMatchCompletedOrEnded(m) || !isWithinTodayTomorrowOrLive(m, now)) continue;
     const key = normalizeMatchIdKey(m.matchId || m.id);
     if (!key) continue;
     const existing = byId.get(key);
@@ -177,6 +182,7 @@ export default function DashboardLayout({ children }) {
   const [completedResults, setCompletedResults] = useState([]);
   const [walletBalance, setWalletBalance] = useState(0);
   const [creditBalance, setCreditBalance] = useState(0);
+  const [currentMatchMatchedCount, setCurrentMatchMatchedCount] = useState(0);
   const [socketInstance, setSocketInstance] = useState(null);
   const [notification, setNotification] = useState(null);
 
@@ -195,6 +201,15 @@ export default function DashboardLayout({ children }) {
     setIsAuthorized(true);
   }, [router]);
   // ────────────────────────────────────────────────────────────────────────────
+
+  const updateWalletBalance = (balance, credit) => {
+    if (balance !== undefined && balance !== null && Number.isFinite(Number(balance))) {
+      setWalletBalance(Number(balance));
+    }
+    if (credit !== undefined && credit !== null && Number.isFinite(Number(credit))) {
+      setCreditBalance(Number(credit));
+    }
+  };
 
   const fetchWallet = async () => {
     const token = getAuthToken();
@@ -830,8 +845,11 @@ export default function DashboardLayout({ children }) {
       completedResults,
       walletBalance,
       creditBalance,
+      currentMatchMatchedCount,
       socket: socketInstance,
       fetchWallet,
+      updateWalletBalance,
+      setCurrentMatchMatchedCount,
       handleSelectMatch, 
       handleSelectOutcome, 
       clearBetSelection,

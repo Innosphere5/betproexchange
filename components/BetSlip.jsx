@@ -7,7 +7,7 @@ import { getApiUrl } from "../lib/apiConfig";
 import { SIDE, FANCY, oddsBet, fancyBet, slipProfitText, formatUnits } from "../lib/betCalc";
 
 export default function BetSlip({ selection, onClose, type = "back" }) {
-  const { fetchWallet } = useDashboard();
+  const { fetchWallet, updateWalletBalance, walletBalance, currentMatchMatchedCount } = useDashboard();
   const [errorMessage, setErrorMessage] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [odds, setOdds] = useState(selection?.price || 0);
@@ -56,7 +56,7 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
       setErrorMessage(null);
       updateCalculations(stake, selection.price);
     }
-  }, [selection?.price, selection?.runner, selection?.marketType]);
+  }, [selection?.price, selection?.runner, selection?.marketType, type]);
 
   const handleStakeChange = (val) => {
     setStake(val);
@@ -117,9 +117,29 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
       return;
     }
 
-    if (!stake || parseFloat(stake) <= 0) {
+    const stakeNum = parseFloat(stake);
+    if (!stake || isNaN(stakeNum) || stakeNum <= 0) {
       setErrorMessage("Please enter a valid stake amount to place your bet.");
       return;
+    }
+
+    // Instant 0ms balance check when no matched hedge bets exist on this match
+    if (currentMatchMatchedCount === 0 && walletBalance !== undefined && walletBalance !== null) {
+      const submittedLiab = isLineMarket
+        ? Math.round(stakeNum)
+        : (type === 'lay' ? Math.round(stakeNum * Math.max(0, submittedOdds - 1)) : Math.round(stakeNum));
+      const liveLiab = (!isLineMarket && type === 'lay' && Number.isFinite(displayedMarketOdds) && displayedMarketOdds > 1)
+        ? Math.round(stakeNum * (displayedMarketOdds - 1))
+        : submittedLiab;
+      const minRequired = (!isLineMarket && type === 'lay' && !isOddsAltered)
+        ? Math.min(submittedLiab, liveLiab)
+        : submittedLiab;
+      if (minRequired > Number(walletBalance)) {
+        setErrorMessage(
+          `Insufficient balance for bet liability (Required: ${minRequired.toLocaleString()}, Available: ${Math.floor(Number(walletBalance)).toLocaleString()})`
+        );
+        return;
+      }
     }
 
     setIsSubmitting(true);
@@ -158,13 +178,26 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
         return;
       }
 
-      // Smooth bet execution without popup modal
-      if (typeof fetchWallet === 'function') {
-        fetchWallet(); // update balance on dashboard
+      // Instant UI reflection: update wallet balance and emit bet payload directly (0ms)
+      if (data.balance !== undefined && typeof updateWalletBalance === 'function') {
+        updateWalletBalance(data.balance);
+      } else if (typeof fetchWallet === 'function') {
+        fetchWallet();
       }
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new Event('wallet-updated'));
-        window.dispatchEvent(new CustomEvent('bet-placed', { detail: { matchId: selection.matchId } }));
+        window.dispatchEvent(new CustomEvent('bet-placed', {
+          detail: {
+            matchId: selection.matchId,
+            bet: data.bet,
+            formattedBet: data.formattedBet,
+            isOpenBet: data.isOpenBet,
+            balance: data.balance,
+            exposure: data.exposure,
+            userExposure: data.userExposure,
+            tossExposure: data.tossExposure,
+            exposureByMarket: data.exposureByMarket,
+          }
+        }));
       }
       setStake("");
       setProfitText("- / -");

@@ -59,7 +59,23 @@ export default function RightPanel({ selection, clearSelection, type, matchId })
   useEffect(() => {
     if (!matchId) return;
 
+    let inFlight = false;
+    const isSameMatchId = (a, b) => {
+      if (!a || !b) return false;
+      const sa = String(a).trim().toLowerCase().replace(/^id/, '');
+      const sb = String(b).trim().toLowerCase().replace(/^id/, '');
+      return sa === sb;
+    };
+    const upsertFormattedBet = (list, item) => {
+      if (!item?.id) return list;
+      const exists = list.some(b => String(b.id || b._id) === String(item.id));
+      if (exists) return list.map(b => (String(b.id || b._id) === String(item.id) ? item : b));
+      return [item, ...list];
+    };
+
     const fetchBets = async () => {
+      if (inFlight) return;
+      inFlight = true;
       try {
         const raw = localStorage.getItem("user_session");
         const session = raw ? JSON.parse(raw) : {};
@@ -86,18 +102,32 @@ export default function RightPanel({ selection, clearSelection, type, matchId })
           setOpenBets(filterForViewer(data.openBets));
         }
       } catch (err) {}
+      finally {
+        inFlight = false;
+      }
     };
 
     fetchBets();
     const interval = setInterval(fetchBets, 4000);
-    const handleBetPlaced = () => fetchBets();
+    const handleBetPlaced = (e) => {
+      const detail = e?.detail;
+      if (detail?.formattedBet && isSameMatchId(detail.matchId, matchId)) {
+        const item = detail.formattedBet;
+        const isOpen = detail.isOpenBet || ['open', 'unmatched', 'pending'].includes(String(item.status || '').toLowerCase());
+        if (isOpen) {
+          setOpenBets(prev => upsertFormattedBet(prev, item));
+        } else {
+          setMatchedBets(prev => upsertFormattedBet(prev, item));
+        }
+        return;
+      }
+      fetchBets();
+    };
     window.addEventListener('bet-placed', handleBetPlaced);
-    window.addEventListener('wallet-updated', handleBetPlaced);
 
     return () => {
       clearInterval(interval);
       window.removeEventListener('bet-placed', handleBetPlaced);
-      window.removeEventListener('wallet-updated', handleBetPlaced);
     };
   }, [matchId]);
 
