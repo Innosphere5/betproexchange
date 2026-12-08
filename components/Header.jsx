@@ -83,7 +83,8 @@ export default function Header({ setIsSidebarOpen, onDashboardClick, selectedMat
     let exposureInFlight = false;
     let lastExposureFetchAt = 0;
     const interval = setInterval(fetchExposure, 30000);
-    const handleUpdate = () => {
+    const handleUpdate = (e) => {
+      if (e?.detail?.isOptimistic || e?.detail?.rollbackOptimisticId) return;
       const now = Date.now();
       if (exposureInFlight || now - lastExposureFetchAt < 150) return;
       exposureInFlight = true;

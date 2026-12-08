@@ -90,6 +90,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
   // Fetch real-time match bets & runner profit/loss exposure for all users (Features 1 & 2)
   const betsFetchingRef = useRef(false);
+  const recentLocalBetIdsRef = useRef(new Set());
   const fetchBetsAndExposure = async () => {
     if (!matchId || betsFetchingRef.current) return;
     betsFetchingRef.current = true;
@@ -114,7 +115,11 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       });
       if (res.ok) {
         const data = await res.json();
-        setBetsData(data);
+        setBetsData(prev => ({
+          ...data,
+          openBets: [...(prev?.openBets || []).filter(b => b.isOptimistic), ...(data.openBets || [])],
+          matchedBets: [...(prev?.matchedBets || []).filter(b => b.isOptimistic), ...(data.matchedBets || [])],
+        }));
       }
     } catch (err) {
       // Gracefully silent on transient polling disconnects
@@ -138,21 +143,40 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       const sb = String(b).trim().toLowerCase().replace(/^id/, '');
       return sa === sb;
     };
-    const upsertBetItem = (list = [], item) => {
+    const upsertBetItem = (list = [], item, replaceId = null) => {
       if (!item?.id) return list;
-      const exists = list.some(b => String(b.id || b._id) === String(item.id));
-      if (exists) return list.map(b => (String(b.id || b._id) === String(item.id) ? item : b));
-      return [item, ...list];
+      const cleaned = replaceId ? list.filter(b => String(b.id || b._id) !== String(replaceId)) : list;
+      const exists = cleaned.some(b => String(b.id || b._id) === String(item.id));
+      if (exists) return cleaned.map(b => (String(b.id || b._id) === String(item.id) ? item : b));
+      return [item, ...cleaned];
     };
     const handleRefresh = (e) => {
       const detail = e?.detail;
+      if (detail?.rollbackOptimisticId) {
+        const rid = String(detail.rollbackOptimisticId);
+        setBetsData(prev => ({
+          ...prev,
+          openBets: (prev.openBets || []).filter(b => String(b.id || b._id) !== rid),
+          matchedBets: (prev.matchedBets || []).filter(b => String(b.id || b._id) !== rid),
+        }));
+        return;
+      }
       if (detail?.formattedBet && isSameMatchId(detail.matchId, matchId)) {
         const item = detail.formattedBet;
+        const replaceId = detail.replaceOptimisticId || null;
+        if (!detail.isOptimistic && item.id) {
+          recentLocalBetIdsRef.current.add(String(item.id));
+          setTimeout(() => recentLocalBetIdsRef.current.delete(String(item.id)), 8000);
+        }
         const isOpen = detail.isOpenBet || ['open', 'unmatched', 'pending'].includes(String(item.status || '').toLowerCase());
         setBetsData(prev => ({
           ...prev,
-          openBets: isOpen ? upsertBetItem(prev.openBets, item) : prev.openBets,
-          matchedBets: !isOpen ? upsertBetItem(prev.matchedBets, item) : prev.matchedBets,
+          openBets: isOpen
+            ? upsertBetItem(prev.openBets, item, replaceId)
+            : (replaceId ? (prev.openBets || []).filter(b => String(b.id || b._id) !== String(replaceId)) : prev.openBets),
+          matchedBets: !isOpen
+            ? upsertBetItem(prev.matchedBets, item, replaceId)
+            : (replaceId ? (prev.matchedBets || []).filter(b => String(b.id || b._id) !== String(replaceId)) : prev.matchedBets),
           ...(!isAdmin && detail.exposure ? {
             exposure: detail.exposure,
             userExposure: detail.userExposure || detail.exposure,
@@ -160,7 +184,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
             exposureByMarket: detail.exposureByMarket || prev.exposureByMarket,
           } : {}),
         }));
-        if (isAdmin) {
+        if (isAdmin && !detail.isOptimistic) {
           fetchBetsAndExposure();
         }
         return;
@@ -659,6 +683,10 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
     const handleOpenBetMatched = (data) => {
       if (isSameMatch(data?.matchId, matchId)) {
+        const incomingId = data?.formattedBet?.id || data?.bet?._id;
+        if (incomingId && recentLocalBetIdsRef.current.has(String(incomingId)) && !isAdmin) {
+          return;
+        }
         if (data?.formattedBet) {
           const item = data.formattedBet;
           const isOpen = data.isOpenBet || ['open', 'unmatched', 'pending'].includes(String(item.status || '').toLowerCase());

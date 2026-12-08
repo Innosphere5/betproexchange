@@ -66,11 +66,12 @@ export default function RightPanel({ selection, clearSelection, type, matchId })
       const sb = String(b).trim().toLowerCase().replace(/^id/, '');
       return sa === sb;
     };
-    const upsertFormattedBet = (list, item) => {
+    const upsertFormattedBet = (list, item, replaceId = null) => {
       if (!item?.id) return list;
-      const exists = list.some(b => String(b.id || b._id) === String(item.id));
-      if (exists) return list.map(b => (String(b.id || b._id) === String(item.id) ? item : b));
-      return [item, ...list];
+      const cleaned = replaceId ? list.filter(b => String(b.id || b._id) !== String(replaceId)) : list;
+      const exists = cleaned.some(b => String(b.id || b._id) === String(item.id));
+      if (exists) return cleaned.map(b => (String(b.id || b._id) === String(item.id) ? item : b));
+      return [item, ...cleaned];
     };
 
     const fetchBets = async () => {
@@ -98,8 +99,10 @@ export default function RightPanel({ selection, clearSelection, type, matchId })
             if (!selfName) return [];
             return list.filter(b => String(b?.better || '').trim().toLowerCase() === selfName);
           };
-          setMatchedBets(filterForViewer(data.matchedBets));
-          setOpenBets(filterForViewer(data.openBets));
+          const serverMatched = filterForViewer(data.matchedBets);
+          const serverOpen = filterForViewer(data.openBets);
+          setMatchedBets(prev => [...prev.filter(b => b.isOptimistic), ...serverMatched]);
+          setOpenBets(prev => [...prev.filter(b => b.isOptimistic), ...serverOpen]);
         }
       } catch (err) {}
       finally {
@@ -111,13 +114,22 @@ export default function RightPanel({ selection, clearSelection, type, matchId })
     const interval = setInterval(fetchBets, 4000);
     const handleBetPlaced = (e) => {
       const detail = e?.detail;
+      if (detail?.rollbackOptimisticId) {
+        const rid = String(detail.rollbackOptimisticId);
+        setOpenBets(prev => prev.filter(b => String(b.id || b._id) !== rid));
+        setMatchedBets(prev => prev.filter(b => String(b.id || b._id) !== rid));
+        return;
+      }
       if (detail?.formattedBet && isSameMatchId(detail.matchId, matchId)) {
         const item = detail.formattedBet;
+        const replaceId = detail.replaceOptimisticId || null;
         const isOpen = detail.isOpenBet || ['open', 'unmatched', 'pending'].includes(String(item.status || '').toLowerCase());
         if (isOpen) {
-          setOpenBets(prev => upsertFormattedBet(prev, item));
+          if (replaceId) setMatchedBets(prev => prev.filter(b => String(b.id || b._id) !== String(replaceId)));
+          setOpenBets(prev => upsertFormattedBet(prev, item, replaceId));
         } else {
-          setMatchedBets(prev => upsertFormattedBet(prev, item));
+          if (replaceId) setOpenBets(prev => prev.filter(b => String(b.id || b._id) !== String(replaceId)));
+          setMatchedBets(prev => upsertFormattedBet(prev, item, replaceId));
         }
         return;
       }

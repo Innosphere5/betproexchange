@@ -144,10 +144,49 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
 
     setIsSubmitting(true);
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 25000);
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+    const session = JSON.parse(localStorage.getItem('user_session') || '{}');
+    const prevBalance = walletBalance;
+    const optimisticId = `opt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const roundedStake = Math.round(stakeNum);
+    const optimisticBet = {
+      id: optimisticId,
+      _id: optimisticId,
+      isOptimistic: true,
+      runner: selection.runner,
+      price: submittedOdds,
+      size: roundedStake,
+      stake: roundedStake,
+      better: session.username || 'You',
+      master: 'Direct',
+      type,
+      marketType: selection.marketType || 'match_odds',
+      isLive: Boolean(selection.isLive),
+      status: willQueueAsOpen ? 'OPEN' : 'MATCHED',
+      createdAt: new Date().toISOString(),
+    };
+
+    // 0ms Optimistic UI update: immediately reflect bet & amount in Open/Matched Bets and header balance
+    if (currentMatchMatchedCount === 0 && prevBalance !== undefined && prevBalance !== null && typeof updateWalletBalance === 'function') {
+      const estLiab = isLineMarket
+        ? roundedStake
+        : (type === 'lay' ? Math.round(roundedStake * Math.max(0, submittedOdds - 1)) : roundedStake);
+      updateWalletBalance(Math.max(0, Number(prevBalance) - estLiab));
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('bet-placed', {
+        detail: {
+          matchId: selection.matchId,
+          formattedBet: optimisticBet,
+          isOpenBet: willQueueAsOpen,
+          isOptimistic: true,
+          optimisticId,
+        }
+      }));
+    }
 
     try {
-      const session = JSON.parse(localStorage.getItem('user_session') || '{}');
       const res = await fetch(`${getApiUrl()}/api/user/bet`, {
         method: "POST",
         signal: controller.signal,
@@ -174,11 +213,19 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (prevBalance !== undefined && prevBalance !== null && typeof updateWalletBalance === 'function') {
+          updateWalletBalance(prevBalance);
+        }
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('bet-placed', {
+            detail: { matchId: selection.matchId, rollbackOptimisticId: optimisticId }
+          }));
+        }
         setErrorMessage(data.error || "Bet not placed to this market");
         return;
       }
 
-      // Instant UI reflection: update wallet balance and emit bet payload directly (0ms)
+      // Reconcile optimistic bet -> authoritative server bet, balance & exposure
       if (data.balance !== undefined && typeof updateWalletBalance === 'function') {
         updateWalletBalance(data.balance);
       } else if (typeof fetchWallet === 'function') {
@@ -196,6 +243,7 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
             userExposure: data.userExposure,
             tossExposure: data.tossExposure,
             exposureByMarket: data.exposureByMarket,
+            replaceOptimisticId: optimisticId,
           }
         }));
       }
@@ -205,6 +253,14 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
         onClose(); // Cleanly close betslip immediately
       }
     } catch (err) {
+      if (prevBalance !== undefined && prevBalance !== null && typeof updateWalletBalance === 'function') {
+        updateWalletBalance(prevBalance);
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('bet-placed', {
+          detail: { matchId: selection.matchId, rollbackOptimisticId: optimisticId }
+        }));
+      }
       if (err.name === 'AbortError') {
         setErrorMessage("Request timed out. Please check if server is running.");
       } else {
