@@ -41,10 +41,25 @@ export default function CurrentPositionView({
     }
   }, []);
 
+  const getCacheKey = useCallback(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const raw = localStorage.getItem("user_session");
+      const parsed = raw ? JSON.parse(raw) : null;
+      const uname = String(parsed?.username || "").toLowerCase().trim();
+      return uname ? `bpx_current_pos_v1_${role}_${uname}` : null;
+    } catch {
+      return null;
+    }
+  }, [role]);
+
   const fetchData = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
     const token = getAuthToken();
-    if (!token) return;
+    if (!token) {
+      if (!silent) setIsLoading(false);
+      return;
+    }
 
     try {
       const headers = { Authorization: `Bearer ${token}` };
@@ -53,13 +68,29 @@ export default function CurrentPositionView({
         fetch(`${getApiUrl()}/api/admin/current-position-bets`, { headers })
       ]);
 
+      let nextPos = null;
+      let nextBets = null;
       if (resPos.ok) {
         const dataPos = await resPos.json();
-        setRunnerPositions(Array.isArray(dataPos) ? dataPos : []);
+        nextPos = Array.isArray(dataPos) ? dataPos : [];
+        setRunnerPositions(nextPos);
       }
       if (resBets.ok) {
         const dataBets = await resBets.json();
-        setMatchedBets(Array.isArray(dataBets) ? dataBets : []);
+        nextBets = Array.isArray(dataBets) ? dataBets : [];
+        setMatchedBets(nextBets);
+      }
+
+      const cKey = getCacheKey();
+      if (cKey && (nextPos !== null || nextBets !== null)) {
+        try {
+          const prev = JSON.parse(sessionStorage.getItem(cKey) || "{}");
+          sessionStorage.setItem(cKey, JSON.stringify({
+            runnerPositions: nextPos ?? prev.runnerPositions ?? [],
+            matchedBets: nextBets ?? prev.matchedBets ?? [],
+            updatedAt: Date.now()
+          }));
+        } catch { }
       }
 
       setLastUpdated(new Date());
@@ -68,26 +99,45 @@ export default function CurrentPositionView({
     } finally {
       if (!silent) setIsLoading(false);
     }
-  }, [getAuthToken]);
+  }, [getAuthToken, getCacheKey]);
 
-  // Load session from localStorage
+  // Load session & hydrate instant UI cache from sessionStorage
   useEffect(() => {
+    let hasCachedData = false;
     if (typeof window !== "undefined") {
       const raw = localStorage.getItem("user_session");
       if (raw) {
         try {
-          setUserSession(JSON.parse(raw));
+          const parsed = JSON.parse(raw);
+          setUserSession(parsed);
+          const uname = String(parsed?.username || "").toLowerCase().trim();
+          const cKey = uname ? `bpx_current_pos_v1_${role}_${uname}` : null;
+          if (cKey) {
+            const cachedRaw = sessionStorage.getItem(cKey);
+            if (cachedRaw) {
+              const cached = JSON.parse(cachedRaw);
+              if (Array.isArray(cached?.runnerPositions)) {
+                setRunnerPositions(cached.runnerPositions);
+                hasCachedData = true;
+              }
+              if (Array.isArray(cached?.matchedBets)) {
+                setMatchedBets(cached.matchedBets);
+              }
+              if (cached?.updatedAt) {
+                setLastUpdated(new Date(cached.updatedAt));
+              }
+            }
+          }
         } catch { }
       }
     }
-  }, []);
-
-  // Initial fetch and auto-refresh interval
-  useEffect(() => {
-    fetchData();
+    if (hasCachedData) {
+      setIsLoading(false);
+    }
+    fetchData(hasCachedData);
     const interval = setInterval(() => fetchData(true), 8000);
     return () => clearInterval(interval);
-  }, [fetchData]);
+  }, [fetchData, role]);
 
   // Socket.IO real-time event listener for live updates
   useEffect(() => {

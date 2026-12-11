@@ -409,6 +409,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
   const [fetchedMatch, setFetchedMatch] = useState(null);
   const lastSocketOddsAtRef = useRef(0);
+  const lastSocketOddsServerTsRef = useRef(0);
   const lastSocketScoreAtRef = useRef(0);
 
   useEffect(() => {
@@ -421,7 +422,15 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
         if (res.ok && isMounted) {
           const data = await res.json();
           setFetchedMatch(prev => {
-            const socketOddsNewer = prev && lastSocketOddsAtRef.current > requestStartedAt;
+            const restUpdatedMs = data.lastUpdated ? new Date(data.lastUpdated).getTime() : 0;
+            const prevUpdatedMs = Math.max(
+              lastSocketOddsServerTsRef.current || 0,
+              prev?.lastUpdated ? new Date(prev.lastUpdated).getTime() : 0
+            );
+            const socketOddsNewer = prev && (
+              lastSocketOddsAtRef.current > requestStartedAt ||
+              (prevUpdatedMs > 0 && restUpdatedMs > 0 && restUpdatedMs < prevUpdatedMs)
+            );
             const socketScoreNewer = prev && lastSocketScoreAtRef.current > requestStartedAt;
             return {
               ...(prev || {}),
@@ -443,6 +452,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
               bookmakerLayB: socketOddsNewer ? (prev?.bookmakerLayB ?? data.bookmakerLayB) : (data.bookmakerLayB ?? prev?.bookmakerLayB),
               bookmakerBackDraw: socketOddsNewer ? (prev?.bookmakerBackDraw ?? data.bookmakerBackDraw) : (data.bookmakerBackDraw ?? prev?.bookmakerBackDraw),
               bookmakerLayDraw: socketOddsNewer ? (prev?.bookmakerLayDraw ?? data.bookmakerLayDraw) : (data.bookmakerLayDraw ?? prev?.bookmakerLayDraw),
+              lastUpdated: socketOddsNewer ? (prev?.lastUpdated || data.lastUpdated) : (data.lastUpdated || prev?.lastUpdated),
               score: socketScoreNewer
                 ? { ...(data.score || {}), ...(prev?.score || {}) }
                 : { ...(prev?.score || {}), ...(data.score || {}) },
@@ -568,13 +578,41 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
     const handleMatchUpdate = (data) => {
       if (isSameMatch(data.matchId, matchId)) {
-        setFetchedMatch(prev => ({
-          ...(prev || {}),
-          ...data,
-          status: data.status,
-          winner: data.winner,
-          isCompleted: data.status === 'completed' || Boolean(data.winner)
-        }));
+        setFetchedMatch(prev => {
+          const isNowCompleted = data.status === 'completed' || Boolean(data.winner);
+          const incomingTs = data.lastUpdated ? new Date(data.lastUpdated).getTime() : 0;
+          const prevTs = Math.max(
+            lastSocketOddsServerTsRef.current || 0,
+            prev?.lastUpdated ? new Date(prev.lastUpdated).getTime() : 0
+          );
+          const keepLiveOdds = !isNowCompleted && prev && (
+            data.backOddsA == null ||
+            (prevTs > 0 && (incomingTs === 0 || incomingTs < prevTs))
+          );
+          return {
+            ...(prev || {}),
+            ...data,
+            ...(keepLiveOdds ? {
+              backOddsA: prev.backOddsA,
+              layOddsA: prev.layOddsA,
+              backOddsB: prev.backOddsB,
+              layOddsB: prev.layOddsB,
+              backOddsDraw: prev.backOddsDraw,
+              layOddsDraw: prev.layOddsDraw,
+              matchOddsDepth: prev.matchOddsDepth,
+              bookmakerBackA: prev.bookmakerBackA,
+              bookmakerLayA: prev.bookmakerLayA,
+              bookmakerBackB: prev.bookmakerBackB,
+              bookmakerLayB: prev.bookmakerLayB,
+              bookmakerBackDraw: prev.bookmakerBackDraw,
+              bookmakerLayDraw: prev.bookmakerLayDraw,
+              lastUpdated: prev.lastUpdated,
+            } : {}),
+            status: data.status,
+            winner: data.winner,
+            isCompleted: isNowCompleted
+          };
+        });
         fetchBetsAndExposure();
       }
     };
@@ -626,6 +664,13 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     const handleMarketOddsUpdate = (data) => {
       const incomingId = data.matchId ?? data.matchIdNum;
       if (isSameMatch(incomingId, matchId)) {
+        const serverTs = data.updatedAt ? new Date(data.updatedAt).getTime() : 0;
+        if (serverTs > 0 && lastSocketOddsServerTsRef.current > 0 && serverTs < lastSocketOddsServerTsRef.current) {
+          return;
+        }
+        if (serverTs > 0) {
+          lastSocketOddsServerTsRef.current = serverTs;
+        }
         lastSocketOddsAtRef.current = Date.now();
         if (data.marketStatus && !data.runners) {
           setFetchedMatch(prev => ({

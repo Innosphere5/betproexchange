@@ -77,7 +77,21 @@ export default function MatchDetailAdminView({
       const raw = localStorage.getItem("user_session");
       if (raw) {
         try {
-          setUserSession(JSON.parse(raw));
+          const parsed = JSON.parse(raw);
+          setUserSession(parsed);
+          const uname = String(parsed?.username || "").toLowerCase();
+          if (uname && matchId) {
+            const cpCached = sessionStorage.getItem(`bpx_cp_detail_${uname}_${matchId}`);
+            if (cpCached) {
+              const parsedCp = JSON.parse(cpCached);
+              if (Array.isArray(parsedCp?.currentPositionList)) {
+                setCurrentPositionList(parsedCp.currentPositionList);
+              }
+              if (Array.isArray(parsedCp?.currentPositionBets)) {
+                setCurrentPositionBets(parsedCp.currentPositionBets);
+              }
+            }
+          }
         } catch { }
       }
     }
@@ -131,14 +145,33 @@ export default function MatchDetailAdminView({
         setAdminExposureData(dataExp);
       }
 
+      let nextCPList = null;
+      let nextCPBets = null;
       if (resCP && resCP.ok) {
         const dataCP = await resCP.json();
-        setCurrentPositionList(Array.isArray(dataCP) ? dataCP : []);
+        nextCPList = Array.isArray(dataCP) ? dataCP : [];
+        setCurrentPositionList(nextCPList);
       }
 
       if (resCPBets && resCPBets.ok) {
         const dataCPBets = await resCPBets.json();
-        setCurrentPositionBets(Array.isArray(dataCPBets) ? dataCPBets : []);
+        nextCPBets = Array.isArray(dataCPBets) ? dataCPBets : [];
+        setCurrentPositionBets(nextCPBets);
+      }
+
+      if (typeof window !== "undefined" && (nextCPList || nextCPBets)) {
+        try {
+          const raw = localStorage.getItem("user_session");
+          const uname = raw ? String(JSON.parse(raw)?.username || "").toLowerCase() : "";
+          if (uname && matchId) {
+            const key = `bpx_cp_detail_${uname}_${matchId}`;
+            const prev = JSON.parse(sessionStorage.getItem(key) || "{}");
+            sessionStorage.setItem(key, JSON.stringify({
+              currentPositionList: nextCPList ?? prev.currentPositionList ?? [],
+              currentPositionBets: nextCPBets ?? prev.currentPositionBets ?? [],
+            }));
+          }
+        } catch { }
       }
     } catch (err) {
       console.error("[MatchDetailAdminView] Fetch error:", err);
@@ -280,7 +313,7 @@ export default function MatchDetailAdminView({
           tossSettledAt: data.tossSettledAt !== undefined ? data.tossSettledAt : (data.tossSettled ? new Date().toISOString() : prev?.tossSettledAt)
         }));
         if (data.tossWinner || data.tossSettled || data.tossMarketStatus === 'CLOSED') {
-          fetchMatchData();
+          fetchAllData(true);
         }
       }
     };
