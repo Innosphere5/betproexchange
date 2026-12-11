@@ -50,6 +50,10 @@ export const metadata = {
     index: true,
     follow: true,
   },
+
+  other: {
+    "darkreader-lock": "",
+  },
 };
 
 export default function RootLayout({ children }) {
