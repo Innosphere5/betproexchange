@@ -89,6 +89,7 @@ export default function LoginForm() {
               src="/betlogo.png"
               alt="Betproexchange Logo"
               fill
+              sizes="(max-width: 768px) 96px, 208px"
               priority
               className="object-contain"
             />
