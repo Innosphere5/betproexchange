@@ -101,7 +101,7 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
   const willQueueAsOpen = isOddsAltered && (
     isLineMarketSlip
       ? parsedOdds !== liveMarketPrice
-      : (type === 'lay' ? parsedOdds < liveMarketPrice - 0.001 : parsedOdds > liveMarketPrice + 0.001)
+      : parsedOdds > liveMarketPrice + 0.001
   );
 
   if (!selection) return null;
@@ -296,11 +296,9 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
           {willQueueAsOpen && (
             <span
               className="bg-amber-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider"
-              title={type === 'lay'
-                ? `Matches automatically when Lay rate is <= ${odds} (stays Open if rate is ${odds}+)`
-                : `Matches automatically when Back rate reaches >= ${odds}`}
+              title={`Matches automatically when ${type === 'lay' ? 'Lay' : 'Back'} rate reaches >= ${odds}`}
             >
-              Open Bet ({type === 'lay' ? `≤ ${odds}` : `≥ ${odds}`})
+              Open Bet (≥ {odds})
             </span>
           )}
         </div>
