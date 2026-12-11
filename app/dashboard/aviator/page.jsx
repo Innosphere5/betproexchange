@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import { getApiUrl, getAuthToken } from "@/lib/apiConfig";
 import { useDashboard } from "../../../components/DashboardLayout";
 import CasinoLayout from "../../../components/casino/CasinoLayout";
 import AviatorCanvas from "../../../components/aviator/AviatorCanvas";
@@ -10,70 +11,53 @@ import AviatorRules from "../../../components/aviator/AviatorRules";
 import { aviatorSoundFX } from "../../../lib/aviatorSoundFX";
 
 const BETTING_DURATION = 5.0;
-const CRASH_HOLD_DURATION = 3.0;
+const GROWTH_RATE = 0.095;
 
 const INITIAL_SLOTS = [
   { id: 1, amount: "100", autoCashout: false, autoMult: "2.00", activeBet: null, queuedForNext: false, cashedOutAt: null, winAmount: 0 },
   { id: 2, amount: "100", autoCashout: false, autoMult: "2.00", activeBet: null, queuedForNext: false, cashedOutAt: null, winAmount: 0 },
 ];
 
-function generateCrashPoint() {
-  const r = Math.random();
-  if (r < 0.08) return 1.0 + Math.random() * 0.15;
-  const raw = 0.96 / (1 - r);
-  return Math.min(25, Math.max(1.05, Number(raw.toFixed(2))));
-}
+const getSessionUsername = () => {
+  if (typeof window === "undefined") return "";
+  try {
+    return JSON.parse(localStorage.getItem("user_session") || "{}").username || "";
+  } catch {
+    return "";
+  }
+};
 
-function generateRoundId() {
-  const num = Math.floor(1000 + Math.random() * 9000);
-  const hex = Math.random().toString(16).substring(2, 10).toUpperCase();
-  return `${num}.${hex}`;
-}
-
-function generateMockLiveBets() {
-  const names = ["rahul_77", "vikram_x", "amit_pro", "karan_99", "rohit_bp", "arjun_live", "sagar_k", "dev_07"];
-  return names.map((user, i) => ({
-    id: `mock-${i}`,
-    user,
-    amount: [500, 1000, 2000, 5000, 1500, 3000, 2500, 10000][i % 8],
-    targetMult: Number((1.25 + (i * 0.45) + Math.random() * 0.8).toFixed(2)),
-    cashedOut: false,
-    cashoutMult: 0,
-  }));
+function formatRoundDisplayId(id) {
+  if (!id) return "—";
+  const parts = String(id).split("-");
+  return parts.length >= 4 ? `${parts[1].slice(-4)}.${parts[3]}` : String(id);
 }
 
 export default function AviatorPage() {
-  const { walletBalance, updateWalletBalance } = useDashboard();
+  const { socket, walletBalance, fetchWallet, updateWalletBalance } = useDashboard();
 
   const [isReady, setIsReady] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
   const [activeTab, setActiveTab] = useState("game"); // "game" | "results" | "rules"
   const [isMuted, setIsMuted] = useState(false);
 
   const [status, setStatus] = useState("BETTING"); // "BETTING" | "FLYING" | "CRASHED"
   const [multiplier, setMultiplier] = useState(1.0);
   const [countdown, setCountdown] = useState(BETTING_DURATION);
-  const [roundId, setRoundId] = useState("9022.6B1B9A10");
-  const [playerCount, setPlayerCount] = useState(199);
+  const [roundId, setRoundId] = useState("—");
+  const [playerCount, setPlayerCount] = useState(1);
 
-  const [history, setHistory] = useState([2.15, 1.39, 1.52, 1.11, 1.50, 1.00, 4.82, 1.76, 3.12, 1.24]);
+  const [history, setHistory] = useState([]);
   const [slots, setSlots] = useState(INITIAL_SLOTS);
   const [myBets, setMyBets] = useState([]);
-  const [liveBets, setLiveBets] = useState(generateMockLiveBets);
+  const [liveBets, setLiveBets] = useState([]);
   const [toast, setToast] = useState(null);
 
-  const crashPointRef = useRef(generateCrashPoint());
-  const roundStartRef = useRef(Date.now());
-  const phaseRef = useRef("BETTING");
-  const slotsRef = useRef(slots);
-  const walletRef = useRef(walletBalance);
-
-  useEffect(() => {
-    slotsRef.current = slots;
-  }, [slots]);
-
-  useEffect(() => {
-    walletRef.current = Number(walletBalance) || 0;
-  }, [walletBalance]);
+  const readyRef = useRef(false);
+  const statusRef = useRef("BETTING");
+  const roundIdRef = useRef(null);
+  const flightAnchorRef = useRef({ active: false, startLocalMs: 0, growthRate: GROWTH_RATE });
+  const inFlightSlotRef = useRef(new Set());
 
   useEffect(() => {
     aviatorSoundFX.setMuted(isMuted);
@@ -84,212 +68,590 @@ export default function AviatorPage() {
     setTimeout(() => setToast(null), 3000);
   }, []);
 
-  const cashoutSlot = useCallback(
-    (slotIdx, currentMult) => {
-      const target = slotsRef.current[slotIdx];
-      if (!target?.activeBet || target.cashedOutAt) return;
+  const syncWallet = useCallback(
+    (newBal) => {
+      if (typeof newBal === "number" && Number.isFinite(newBal)) {
+        updateWalletBalance(newBal);
+      }
+      fetchWallet();
+    },
+    [fetchWallet, updateWalletBalance]
+  );
 
-      const stake = Number(target.activeBet.amount);
-      const payout = Math.round(stake * currentMult);
-      const profit = payout - stake;
+  const applyServerState = useCallback((state) => {
+    if (!state) return;
 
+    if (state.roundId && roundIdRef.current !== state.roundId) {
+      const prevId = roundIdRef.current;
+      roundIdRef.current = state.roundId;
+      setRoundId(formatRoundDisplayId(state.roundId));
+      if (prevId && state.status === "BETTING") {
+        setSlots((prev) =>
+          prev.map((s) => ({
+            ...s,
+            activeBet: null,
+            cashedOutAt: null,
+            winAmount: 0,
+          }))
+        );
+      }
+    }
+
+    if (Array.isArray(state.history)) {
+      setHistory(state.history);
+    }
+    if (Array.isArray(state.liveBets)) {
+      setLiveBets(state.liveBets);
+    }
+    if (typeof state.playerCount === "number") {
+      setPlayerCount(Math.max(1, state.playerCount));
+    }
+
+    if (state.status && state.status !== "IDLE") {
+      const prevStatus = statusRef.current;
+      statusRef.current = state.status;
+      setStatus(state.status);
+
+      if (state.status === "BETTING") {
+        flightAnchorRef.current.active = false;
+        setMultiplier(1.0);
+        if (typeof state.countdown === "number") setCountdown(state.countdown);
+      } else if (state.status === "FLYING") {
+        if (prevStatus !== "FLYING") {
+          aviatorSoundFX.playTakeoff();
+        }
+        const elapsedMs = Number(state.elapsedMs) || 0;
+        flightAnchorRef.current = {
+          active: true,
+          startLocalMs: performance.now() - elapsedMs,
+          growthRate: state.growthRate || GROWTH_RATE,
+        };
+        if (typeof state.multiplier === "number") setMultiplier(state.multiplier);
+      } else if (state.status === "CRASHED") {
+        flightAnchorRef.current.active = false;
+        if (prevStatus !== "CRASHED") {
+          aviatorSoundFX.playCrash();
+        }
+        if (typeof state.multiplier === "number") setMultiplier(state.multiplier);
+        else if (typeof state.crashPoint === "number") setMultiplier(state.crashPoint);
+      }
+    }
+  }, []);
+
+  const fetchActiveBets = useCallback(async () => {
+    const token = getAuthToken();
+    if (!token) return;
+    try {
+      const res = await fetch(`${getApiUrl()}/api/aviator/active-bets`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.recentBets)) {
+        setMyBets(
+          data.recentBets.map((b) => ({
+            ...b,
+            roundId: formatRoundDisplayId(b.roundId),
+          }))
+        );
+      }
+      setSlots((prev) =>
+        prev.map((slot, idx) => {
+          const active = (data.activeBets || []).find((b) => Number(b.slotIndex) === idx);
+          const queued = (data.queuedBets || []).find((q) => Number(q.slotIndex) === idx);
+          if (active) {
+            return {
+              ...slot,
+              amount: String(active.amount),
+              autoCashout: Boolean(active.autoCashout),
+              autoMult: active.autoMult ? Number(active.autoMult).toFixed(2) : slot.autoMult,
+              activeBet: active.status === "ACTIVE" ? { id: active.id, amount: active.amount } : null,
+              queuedForNext: Boolean(queued),
+              cashedOutAt: active.status === "CASHED_OUT" ? active.cashoutMult : null,
+              winAmount: active.status === "CASHED_OUT" ? active.netProfit : 0,
+            };
+          }
+          if (queued) {
+            return {
+              ...slot,
+              amount: String(queued.amount),
+              autoCashout: Boolean(queued.autoCashout),
+              autoMult: queued.autoMult ? Number(queued.autoMult).toFixed(2) : slot.autoMult,
+              activeBet: null,
+              queuedForNext: true,
+              cashedOutAt: null,
+              winAmount: 0,
+            };
+          }
+          return { ...slot, activeBet: null, queuedForNext: false, cashedOutAt: null, winAmount: 0 };
+        })
+      );
+    } catch {}
+  }, []);
+
+  const fetchGameState = useCallback(async () => {
+    try {
+      const res = await fetch(`${getApiUrl()}/api/aviator/state`);
+      if (res.ok) {
+        const data = await res.json();
+        applyServerState(data);
+      }
+    } catch {}
+  }, [applyServerState]);
+
+  useEffect(() => {
+    fetchGameState();
+    fetchActiveBets();
+  }, [fetchGameState, fetchActiveBets]);
+
+  // Smooth 60fps local multiplier extrapolation synchronized to authoritative server ticks
+  useEffect(() => {
+    if (!isReady) return;
+    let frameId;
+    const step = () => {
+      const anchor = flightAnchorRef.current;
+      if (anchor.active && statusRef.current === "FLYING") {
+        const sec = Math.max(0, (performance.now() - anchor.startLocalMs) / 1000);
+        const smoothMult = Number(Math.exp(anchor.growthRate * sec).toFixed(2));
+        setMultiplier((prev) => (smoothMult >= prev ? smoothMult : prev));
+      }
+      frameId = requestAnimationFrame(step);
+    };
+    frameId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frameId);
+  }, [isReady]);
+
+  // Socket.IO subscriptions for room 'aviator'
+  useEffect(() => {
+    if (!socket || !isReady) return;
+
+    const userId = getSessionUsername();
+    if (socket.connected) {
+      socket.emit("join_aviator");
+      socket.emit("aviator_ready", { userId });
+    }
+
+    const handleConnect = () => {
+      if (readyRef.current) {
+        socket.emit("join_aviator");
+        socket.emit("aviator_ready", { userId: getSessionUsername() });
+      }
+    };
+
+    const onState = (state) => {
+      applyServerState(state);
+    };
+
+    const onRoundStart = (state) => {
+      flightAnchorRef.current.active = false;
+      setSlots((prev) =>
+        prev.map((s) => ({
+          ...s,
+          activeBet: null,
+          cashedOutAt: null,
+          winAmount: 0,
+        }))
+      );
+      applyServerState(state);
+    };
+
+    const onTakeoff = (data) => {
+      statusRef.current = "FLYING";
+      setStatus("FLYING");
+      setMultiplier(1.0);
+      flightAnchorRef.current = {
+        active: true,
+        startLocalMs: performance.now(),
+        growthRate: data?.growthRate || GROWTH_RATE,
+      };
+      if (Array.isArray(data?.liveBets)) setLiveBets(data.liveBets);
+      aviatorSoundFX.playTakeoff();
+    };
+
+    const onTick = (data) => {
+      if (!data) return;
+      if (statusRef.current !== "FLYING") {
+        statusRef.current = "FLYING";
+        setStatus("FLYING");
+      }
+      if (typeof data.elapsedMs === "number") {
+        flightAnchorRef.current = {
+          active: true,
+          startLocalMs: performance.now() - data.elapsedMs,
+          growthRate: GROWTH_RATE,
+        };
+      }
+      if (typeof data.multiplier === "number") setMultiplier(data.multiplier);
+      if (Array.isArray(data.liveBets)) setLiveBets(data.liveBets);
+      if (typeof data.playerCount === "number") setPlayerCount(Math.max(1, data.playerCount));
+    };
+
+    const onCrash = (data) => {
+      if (!data) return;
+      flightAnchorRef.current.active = false;
+      statusRef.current = "CRASHED";
+      setStatus("CRASHED");
+      const cp = Number(data.crashPoint || data.multiplier || 1.0);
+      setMultiplier(cp);
+      aviatorSoundFX.playCrash();
+
+      if (Array.isArray(data.history)) setHistory(data.history);
+      if (Array.isArray(data.liveBets)) setLiveBets(data.liveBets);
+    };
+
+    const onBetPlaced = (data) => {
+      if (Array.isArray(data?.liveBets)) setLiveBets(data.liveBets);
+    };
+
+    const onBetCancelled = (data) => {
+      if (Array.isArray(data?.liveBets)) setLiveBets(data.liveBets);
+    };
+
+    const onCashoutRoom = (data) => {
+      if (!data) return;
+      setLiveBets((prev) =>
+        prev.map((p) =>
+          p.id === data.id
+            ? { ...p, cashedOut: true, cashoutMult: data.cashoutMult, payout: data.payout, status: "CASHED_OUT" }
+            : p
+        )
+      );
+    };
+
+    const onWalletPayout = (data) => {
+      if (!data) return;
       aviatorSoundFX.playCashout();
-      updateWalletBalance(walletRef.current + payout);
-
+      syncWallet(data.balance);
+      const slotIdx = Number(data.slotIndex);
       setSlots((prev) =>
         prev.map((s, idx) =>
           idx === slotIdx
-            ? { ...s, activeBet: null, cashedOutAt: currentMult, winAmount: profit }
+            ? { ...s, activeBet: null, cashedOutAt: data.cashoutMult, winAmount: data.netProfit }
             : s
         )
       );
+      setMyBets((prev) => {
+        if (prev.some((b) => b.id === data.betId)) return prev;
+        return [
+          {
+            id: data.betId,
+            roundId: formatRoundDisplayId(data.roundId),
+            amount: data.amount,
+            status: "WON",
+            cashoutMult: data.cashoutMult,
+            payout: data.payout,
+          },
+          ...prev.slice(0, 19),
+        ];
+      });
+      showToast(
+        `${data.isAuto ? "Auto Cashout" : "Cashed out"} @ ${Number(data.cashoutMult).toFixed(2)}x (+₹${Number(data.payout).toLocaleString("en-IN")})`,
+        "win"
+      );
+    };
 
-      setMyBets((prev) => [
-        {
-          id: `${roundId}-${slotIdx}-${Date.now()}`,
-          roundId,
-          amount: stake,
-          status: "WON",
-          cashoutMult: currentMult,
-          payout,
-        },
-        ...prev.slice(0, 19),
-      ]);
+    const onRoundLost = (data) => {
+      if (!data?.bets?.length) return;
+      setMyBets((prev) => {
+        const additions = data.bets
+          .filter((b) => !prev.some((existing) => existing.id === b.betId))
+          .map((b) => ({
+            id: b.betId,
+            roundId: formatRoundDisplayId(b.roundId),
+            amount: b.amount,
+            status: "LOST",
+            crashMult: b.crashPoint,
+          }));
+        return [...additions, ...prev].slice(0, 20);
+      });
+    };
 
-      showToast(`Cashed out @ ${currentMult.toFixed(2)}x (+₹${payout.toLocaleString("en-IN")})`, "win");
-    },
-    [roundId, showToast, updateWalletBalance]
-  );
+    const onQueueResult = (data) => {
+      if (!data) return;
+      const slotIdx = Number(data.slotIndex);
+      if (data.success && data.bet) {
+        syncWallet(data.balance);
+        setSlots((prev) =>
+          prev.map((s, idx) =>
+            idx === slotIdx
+              ? { ...s, queuedForNext: false, activeBet: { id: data.bet.id, amount: data.bet.amount }, cashedOutAt: null, winAmount: 0 }
+              : s
+          )
+        );
+      } else {
+        setSlots((prev) => prev.map((s, idx) => (idx === slotIdx ? { ...s, queuedForNext: false } : s)));
+        if (data.error) showToast(data.error, "error");
+      }
+    };
 
-  // Main flight loop once player clicks Ready to Start
+    socket.on("connect", handleConnect);
+    socket.on("aviator_state", onState);
+    socket.on("aviator_round_start", onRoundStart);
+    socket.on("aviator_takeoff", onTakeoff);
+    socket.on("aviator_tick", onTick);
+    socket.on("aviator_crash", onCrash);
+    socket.on("aviator_bet_placed", onBetPlaced);
+    socket.on("aviator_bet_cancelled", onBetCancelled);
+    socket.on("aviator_cashout", onCashoutRoom);
+    socket.on("aviator_wallet_payout", onWalletPayout);
+    socket.on("aviator_round_lost", onRoundLost);
+    socket.on("aviator_queue_result", onQueueResult);
+
+    return () => {
+      socket.off("connect", handleConnect);
+      socket.off("aviator_state", onState);
+      socket.off("aviator_round_start", onRoundStart);
+      socket.off("aviator_takeoff", onTakeoff);
+      socket.off("aviator_tick", onTick);
+      socket.off("aviator_crash", onCrash);
+      socket.off("aviator_bet_placed", onBetPlaced);
+      socket.off("aviator_bet_cancelled", onBetCancelled);
+      socket.off("aviator_cashout", onCashoutRoom);
+      socket.off("aviator_wallet_payout", onWalletPayout);
+      socket.off("aviator_round_lost", onRoundLost);
+      socket.off("aviator_queue_result", onQueueResult);
+    };
+  }, [socket, isReady, applyServerState, syncWallet, showToast]);
+
+  // Fallback REST polling only when Socket.IO is disconnected
   useEffect(() => {
     if (!isReady) return;
+    const pollId = setInterval(() => {
+      if (!socket || !socket.connected) {
+        fetchGameState();
+      }
+    }, 1000);
+    return () => clearInterval(pollId);
+  }, [isReady, socket, fetchGameState]);
 
-    roundStartRef.current = Date.now();
-    phaseRef.current = "BETTING";
-    setStatus("BETTING");
-    setCountdown(BETTING_DURATION);
-    setMultiplier(1.0);
-
-    const interval = setInterval(() => {
-      const now = Date.now();
-      const elapsedSec = (now - roundStartRef.current) / 1000;
-
-      if (phaseRef.current === "BETTING") {
-        const rem = Math.max(0, BETTING_DURATION - elapsedSec);
-        setCountdown(rem);
-
-        if (rem <= 0) {
-          phaseRef.current = "FLYING";
-          roundStartRef.current = now;
-          crashPointRef.current = generateCrashPoint();
-          setStatus("FLYING");
-          setMultiplier(1.0);
-          aviatorSoundFX.playTakeoff();
+  // Leave notification on unmount
+  useEffect(() => {
+    return () => {
+      if (readyRef.current) {
+        const userId = getSessionUsername();
+        const token = getAuthToken();
+        if (socket?.connected) {
+          socket.emit("leave_aviator", { userId });
         }
-      } else if (phaseRef.current === "FLYING") {
-        // Exponential multiplier growth curve
-        const currentMult = Number(Math.pow(Math.E, 0.095 * elapsedSec).toFixed(2));
-        const crashAt = crashPointRef.current;
-
-        if (currentMult >= crashAt) {
-          // Crashed / Flew Away
-          phaseRef.current = "CRASHED";
-          roundStartRef.current = now;
-          setStatus("CRASHED");
-          setMultiplier(crashAt);
-          aviatorSoundFX.playCrash();
-
-          setHistory((prev) => [crashAt, ...prev.slice(0, 29)]);
-
-          // Mark uncashed active bets as OUT
-          const lostEntries = [];
-          slotsRef.current.forEach((s, idx) => {
-            if (s.activeBet && !s.cashedOutAt) {
-              lostEntries.push({
-                id: `${roundId}-${idx}-${now}`,
-                roundId,
-                amount: Number(s.activeBet.amount),
-                status: "LOST",
-                crashMult: crashAt,
-              });
-            }
-          });
-          if (lostEntries.length > 0) {
-            setMyBets((prev) => [...lostEntries, ...prev].slice(0, 20));
-          }
-        } else {
-          setMultiplier(currentMult);
-
-          // Update mock live players cashing out
-          setLiveBets((prev) =>
-            prev.map((p) =>
-              !p.cashedOut && currentMult >= p.targetMult
-                ? { ...p, cashedOut: true, cashoutMult: currentMult }
-                : p
-            )
-          );
-
-          // Check Auto Cashout on active slots
-          slotsRef.current.forEach((s, idx) => {
-            if (s.activeBet && !s.cashedOutAt && s.autoCashout) {
-              const target = parseFloat(s.autoMult);
-              if (Number.isFinite(target) && target >= 1.05 && currentMult >= target) {
-                cashoutSlot(idx, currentMult);
-              }
-            }
-          });
-        }
-      } else if (phaseRef.current === "CRASHED") {
-        if (elapsedSec >= CRASH_HOLD_DURATION) {
-          // Start next betting round
-          phaseRef.current = "BETTING";
-          roundStartRef.current = now;
-          const nextId = generateRoundId();
-          setRoundId(nextId);
-          setStatus("BETTING");
-          setCountdown(BETTING_DURATION);
-          setMultiplier(1.0);
-          setPlayerCount(170 + Math.floor(Math.random() * 65));
-          setLiveBets(generateMockLiveBets());
-
-          // Promote queued bets into active bets for the new round
-          setSlots((prev) =>
-            prev.map((s) => {
-              if (s.queuedForNext) {
-                const stake = Number(s.amount) || 0;
-                if (stake >= 10 && walletRef.current >= stake) {
-                  updateWalletBalance(walletRef.current - stake);
-                  return {
-                    ...s,
-                    queuedForNext: false,
-                    activeBet: { amount: stake },
-                    cashedOutAt: null,
-                    winAmount: 0,
-                  };
-                }
-              }
-              return {
-                ...s,
-                queuedForNext: false,
-                activeBet: null,
-                cashedOutAt: null,
-                winAmount: 0,
-              };
-            })
-          );
+        if (token) {
+          fetch(`${getApiUrl()}/api/aviator/leave`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+            keepalive: true,
+          }).catch(() => {});
         }
       }
-    }, 60);
+    };
+  }, [socket]);
 
-    return () => clearInterval(interval);
-  }, [isReady, cashoutSlot, roundId, updateWalletBalance]);
+  const handleReadyToStart = async () => {
+    if (isStarting) return;
+    setIsStarting(true);
+    aviatorSoundFX.playClick();
+    readyRef.current = true;
+    setIsReady(true);
+
+    const userId = getSessionUsername();
+    const token = getAuthToken();
+
+    if (socket?.connected) {
+      socket.emit("join_aviator");
+      socket.emit("aviator_ready", { userId });
+    }
+
+    if (token) {
+      try {
+        const res = await fetch(`${getApiUrl()}/api/aviator/ready`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.state) applyServerState(data.state);
+        }
+      } catch {}
+    }
+
+    fetchActiveBets();
+    setIsStarting(false);
+  };
+
+  const handleLeaveTable = async () => {
+    aviatorSoundFX.playClick();
+    readyRef.current = false;
+    setIsReady(false);
+
+    const userId = getSessionUsername();
+    const token = getAuthToken();
+
+    if (socket?.connected) {
+      socket.emit("leave_aviator", { userId });
+    }
+    if (token) {
+      fetch(`${getApiUrl()}/api/aviator/leave`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    }
+  };
 
   const handleUpdateSlot = (idx, patch) => {
     setSlots((prev) => prev.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
   };
 
-  const handleSlotAction = (idx) => {
+  const handleSlotAction = async (idx) => {
     if (!isReady) return;
+    if (inFlightSlotRef.current.has(idx)) return;
+
+    const token = getAuthToken();
+    if (!token) {
+      showToast("Please log in to place a bet", "error");
+      return;
+    }
+
     const slot = slots[idx];
     const stake = parseFloat(slot.amount);
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    };
 
-    if (status === "BETTING") {
-      if (slot.activeBet) {
-        // Cancel bet & refund
-        aviatorSoundFX.playClick();
-        updateWalletBalance(walletRef.current + Number(slot.activeBet.amount));
-        handleUpdateSlot(idx, { activeBet: null });
-        return;
-      }
-      if (!Number.isFinite(stake) || stake < 10) {
-        showToast("Minimum bet is ₹10", "error");
-        return;
-      }
-      if (walletRef.current < stake) {
-        showToast("Insufficient balance", "error");
-        return;
-      }
-      aviatorSoundFX.playClick();
-      updateWalletBalance(walletRef.current - stake);
-      handleUpdateSlot(idx, { activeBet: { amount: stake }, cashedOutAt: null, winAmount: 0 });
-    } else if (status === "FLYING") {
-      if (slot.activeBet && !slot.cashedOutAt) {
-        cashoutSlot(idx, multiplier);
-      } else if (slot.queuedForNext) {
-        aviatorSoundFX.playClick();
-        handleUpdateSlot(idx, { queuedForNext: false });
-      } else {
+    inFlightSlotRef.current.add(idx);
+    try {
+      if (status === "BETTING") {
+        if (slot.activeBet) {
+          const res = await fetch(`${getApiUrl()}/api/aviator/cancel`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ slotIndex: idx }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showToast(data.error || "Could not cancel bet", "error");
+          } else {
+            aviatorSoundFX.playClick();
+            handleUpdateSlot(idx, { activeBet: null });
+            syncWallet(data.balance);
+          }
+          return;
+        }
+
         if (!Number.isFinite(stake) || stake < 10) {
           showToast("Minimum bet is ₹10", "error");
           return;
         }
-        aviatorSoundFX.playClick();
-        handleUpdateSlot(idx, { queuedForNext: true });
+        if (Number(walletBalance) < stake) {
+          showToast("Insufficient balance", "error");
+          return;
+        }
+
+        const res = await fetch(`${getApiUrl()}/api/aviator/bet`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            slotIndex: idx,
+            amount: stake,
+            autoCashout: Boolean(slot.autoCashout),
+            autoMult: slot.autoCashout ? parseFloat(slot.autoMult) : null,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(data.error || "Bet placement failed", "error");
+        } else {
+          aviatorSoundFX.playClick();
+          handleUpdateSlot(idx, {
+            activeBet: { id: data.bet.id, amount: stake },
+            cashedOutAt: null,
+            winAmount: 0,
+          });
+          syncWallet(data.balance);
+        }
+      } else if (status === "FLYING") {
+        if (slot.activeBet && !slot.cashedOutAt) {
+          const res = await fetch(`${getApiUrl()}/api/aviator/cashout`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ slotIndex: idx }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showToast(data.error || "Cashout failed", "error");
+          } else {
+            aviatorSoundFX.playCashout();
+            handleUpdateSlot(idx, {
+              activeBet: null,
+              cashedOutAt: data.cashoutMult,
+              winAmount: data.netProfit,
+            });
+            syncWallet(data.balance);
+            setMyBets((prev) => {
+              if (prev.some((b) => b.id === data.betId)) return prev;
+              return [
+                {
+                  id: data.betId,
+                  roundId: formatRoundDisplayId(data.roundId),
+                  amount: stake,
+                  status: "WON",
+                  cashoutMult: data.cashoutMult,
+                  payout: data.payout,
+                },
+                ...prev.slice(0, 19),
+              ];
+            });
+            showToast(
+              `Cashed out @ ${Number(data.cashoutMult).toFixed(2)}x (+₹${Number(data.payout).toLocaleString("en-IN")})`,
+              "win"
+            );
+          }
+        } else if (slot.queuedForNext) {
+          const res = await fetch(`${getApiUrl()}/api/aviator/cancel-queue`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ slotIndex: idx }),
+          });
+          if (res.ok) {
+            aviatorSoundFX.playClick();
+            handleUpdateSlot(idx, { queuedForNext: false });
+          }
+        } else {
+          if (!Number.isFinite(stake) || stake < 10) {
+            showToast("Minimum bet is ₹10", "error");
+            return;
+          }
+          const res = await fetch(`${getApiUrl()}/api/aviator/queue`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              slotIndex: idx,
+              amount: stake,
+              autoCashout: Boolean(slot.autoCashout),
+              autoMult: slot.autoCashout ? parseFloat(slot.autoMult) : null,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showToast(data.error || "Could not queue bet", "error");
+          } else {
+            aviatorSoundFX.playClick();
+            handleUpdateSlot(idx, { queuedForNext: true });
+          }
+        }
+      } else if (status === "CRASHED" && slot.queuedForNext) {
+        const res = await fetch(`${getApiUrl()}/api/aviator/cancel-queue`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ slotIndex: idx }),
+        });
+        if (res.ok) {
+          aviatorSoundFX.playClick();
+          handleUpdateSlot(idx, { queuedForNext: false });
+        }
       }
-    } else if (status === "CRASHED" && slot.queuedForNext) {
-      aviatorSoundFX.playClick();
-      handleUpdateSlot(idx, { queuedForNext: false });
+    } catch {
+      showToast("Network error — please try again", "error");
+    } finally {
+      inFlightSlotRef.current.delete(idx);
     }
   };
 
@@ -383,10 +745,7 @@ export default function AviatorPage() {
                   isMuted={isMuted}
                   setIsMuted={setIsMuted}
                   isReady={isReady}
-                  onLeave={() => {
-                    aviatorSoundFX.playClick();
-                    setIsReady(false);
-                  }}
+                  onLeave={handleLeaveTable}
                 />
 
                 {/* Recent Multipliers Strip + Round ID */}
@@ -457,10 +816,7 @@ export default function AviatorPage() {
 
                     <button
                       type="button"
-                      onClick={() => {
-                        aviatorSoundFX.playClick();
-                        setIsReady(true);
-                      }}
+                      onClick={handleReadyToStart}
                       className="w-full py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-emerald-500 via-green-400 to-teal-400 text-slate-950 font-black text-sm uppercase tracking-[0.18em] shadow-[0_10px_30px_-5px_rgba(16,185,129,0.55)] hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2 touch-manipulation"
                     >
                       <span>▶</span>
