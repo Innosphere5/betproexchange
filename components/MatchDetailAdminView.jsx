@@ -24,7 +24,7 @@ import {
 import io from "socket.io-client";
 import { getApiUrl, isServerlessBackend } from "@/lib/apiConfig";
 import { formatTossBannerText } from "@/lib/tossFormat";
-import { isTestMatchFormat, getDefaultTiedMatchMarket } from "@/lib/matchFormat";
+import { isTestMatchFormat, getDefaultTiedMatchMarket, deriveComplementaryBookmakerOdds } from "@/lib/matchFormat";
 
 export default function MatchDetailAdminView({
   role = "admin",
@@ -991,11 +991,24 @@ export default function MatchDetailAdminView({
     layVol: formatVol(matchData?.depthLayB, "100")
   }), [matchData]);
 
-  // Bookmaker Odds
-  const bmBackOddsA = matchData?.bookmakerBackA || matchData?.backOddsA ? Number(matchData.bookmakerBackA || matchData.backOddsA).toFixed(2) : "-";
-  const bmLayOddsA = matchData?.bookmakerLayA || (matchData?.layOddsA ? Number((matchData.layOddsA > (matchData.backOddsA || 0) ? matchData.layOddsA + 0.01 : (matchData.backOddsA || 0) + 0.02).toFixed(2)) : "-");
-  const bmBackOddsB = matchData?.bookmakerBackB || (matchData?.backOddsB ? Number((matchData.backOddsB >= 2 ? matchData.backOddsB - 0.02 : matchData.backOddsB).toFixed(2)) : "-");
-  const bmLayOddsB = matchData?.bookmakerLayB || (matchData?.layOddsB ? Number((matchData.layOddsB >= 2 ? matchData.layOddsB + 0.02 : matchData.layOddsB + 0.02).toFixed(2)) : "-");
+  // Bookmaker Odds (preserves 0.5-paisa 3-decimal rates under 1.20 and complementary underdog rates)
+  const adminFallbackBm = deriveComplementaryBookmakerOdds({
+    backOddsA: matchData?.backOddsA,
+    layOddsA: matchData?.layOddsA,
+    backOddsB: matchData?.backOddsB,
+    layOddsB: matchData?.layOddsB,
+    backOddsDraw: matchData?.backOddsDraw,
+    layOddsDraw: matchData?.layOddsDraw,
+    isTestMatch: isTestMatchFormat(matchData),
+  });
+  const formatBmPrice = (val) => {
+    const n = Number(val);
+    return Number.isFinite(n) && n > 0 ? String(n) : "-";
+  };
+  const bmBackOddsA = formatBmPrice(matchData?.bookmakerBackA || adminFallbackBm.bmBackA);
+  const bmLayOddsA = formatBmPrice(matchData?.bookmakerLayA || adminFallbackBm.bmLayA);
+  const bmBackOddsB = formatBmPrice(matchData?.bookmakerBackB || adminFallbackBm.bmBackB);
+  const bmLayOddsB = formatBmPrice(matchData?.bookmakerLayB || adminFallbackBm.bmLayB);
   const isBookmakerSuspended = matchData?.bookmakerMarketStatus === "SUSPENDED" || (!matchData?.bookmakerBackA && !matchData?.backOddsA);
 
   // Real cricket logic: if match is live, completed, or toss settled, Toss is closed

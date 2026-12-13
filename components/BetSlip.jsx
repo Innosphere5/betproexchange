@@ -67,9 +67,11 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
   const handleDecrementOdds = () => {
     const cur = parseFloat(odds) || 0;
     const isLineMarket = selection?.marketType === 'betfair_fancy';
+    const isHalfPaisaBm = selection?.marketType === 'bookmaker' && cur > 1 && cur <= 1.20;
+    const step = isHalfPaisaBm ? 0.005 : 0.01;
     const next = isLineMarket
       ? Math.max(1, Math.round(cur - 1))
-      : Math.max(1.01, parseFloat((cur - 0.01).toFixed(2)));
+      : Math.max(1.01, parseFloat((cur - step).toFixed(isHalfPaisaBm ? 3 : 2)));
     setOdds(next);
     updateCalculations(stake, next);
     if (errorMessage) setErrorMessage(null);
@@ -78,9 +80,11 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
   const handleIncrementOdds = () => {
     const cur = parseFloat(odds) || 0;
     const isLineMarket = selection?.marketType === 'betfair_fancy';
+    const isHalfPaisaBm = selection?.marketType === 'bookmaker' && cur >= 1 && cur < 1.20;
+    const step = isHalfPaisaBm ? 0.005 : 0.01;
     const next = isLineMarket
       ? Math.round(cur + 1)
-      : Math.min(99.99, parseFloat((cur + 0.01).toFixed(2)));
+      : Math.min(99.99, parseFloat((cur + step).toFixed(isHalfPaisaBm ? 3 : 2)));
     setOdds(next);
     updateCalculations(stake, next);
     if (errorMessage) setErrorMessage(null);

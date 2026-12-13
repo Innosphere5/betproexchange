@@ -3,7 +3,7 @@ import { Info, Tv, Clock, Trophy, Users, ShieldCheck, ChevronDown, CheckCircle2,
 import { useDashboard } from "./DashboardLayout";
 import { getApiUrl } from "../lib/apiConfig";
 import { formatTossBannerText } from "../lib/tossFormat";
-import { isTestMatchFormat, getDefaultTiedMatchMarket } from "../lib/matchFormat";
+import { isTestMatchFormat, getDefaultTiedMatchMarket, deriveComplementaryBookmakerOdds } from "../lib/matchFormat";
 import BroadcastScorecard from "./BroadcastScorecard";
 
 export default function MatchDetail({ matchId, onSelectOutcome }) {
@@ -1231,13 +1231,22 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     }
   ];
 
-  // Calculate dynamic Bookmaker odds (exact BPExch presentation)
-  const bmBackOddsA = actualMatch.bookmakerBackA || (showOdds ? actualMatch.backOddsA : null);
-  const bmLayOddsA = actualMatch.bookmakerLayA || (showOdds && actualMatch.layOddsA ? Number((actualMatch.layOddsA > (actualMatch.backOddsA || 0) ? actualMatch.layOddsA + 0.01 : (actualMatch.backOddsA || 0) + 0.02).toFixed(2)) : null);
-  const bmBackOddsB = actualMatch.bookmakerBackB || (showOdds && actualMatch.backOddsB ? Number((actualMatch.backOddsB >= 2 ? actualMatch.backOddsB - 0.02 : actualMatch.backOddsB).toFixed(2)) : null);
-  const bmLayOddsB = actualMatch.bookmakerLayB || (showOdds && actualMatch.layOddsB ? Number((actualMatch.layOddsB >= 2 ? actualMatch.layOddsB + 0.02 : actualMatch.layOddsB + 0.02).toFixed(2)) : null);
-  const bmBackOddsDraw = actualMatch.bookmakerBackDraw || (showOdds ? actualMatch.backOddsDraw : null);
-  const bmLayOddsDraw = actualMatch.bookmakerLayDraw || (showOdds && actualMatch.layOddsDraw ? Number((actualMatch.layOddsDraw > (actualMatch.backOddsDraw || 0) ? actualMatch.layOddsDraw + 0.01 : (actualMatch.backOddsDraw || 0) + 0.02).toFixed(2)) : null);
+  // Calculate dynamic Bookmaker odds (exact BPExch complementary zero-overround presentation)
+  const fallbackBm = showOdds ? deriveComplementaryBookmakerOdds({
+    backOddsA: actualMatch.backOddsA,
+    layOddsA: actualMatch.layOddsA,
+    backOddsB: actualMatch.backOddsB,
+    layOddsB: actualMatch.layOddsB,
+    backOddsDraw: actualMatch.backOddsDraw,
+    layOddsDraw: actualMatch.layOddsDraw,
+    isTestMatch,
+  }) : {};
+  const bmBackOddsA = actualMatch.bookmakerBackA || fallbackBm.bmBackA || null;
+  const bmLayOddsA = actualMatch.bookmakerLayA || fallbackBm.bmLayA || null;
+  const bmBackOddsB = actualMatch.bookmakerBackB || fallbackBm.bmBackB || null;
+  const bmLayOddsB = actualMatch.bookmakerLayB || fallbackBm.bmLayB || null;
+  const bmBackOddsDraw = actualMatch.bookmakerBackDraw || fallbackBm.bmBackDraw || null;
+  const bmLayOddsDraw = actualMatch.bookmakerLayDraw || fallbackBm.bmLayDraw || null;
 
   const statusLower = String(actualMatch.score?.statusText || actualMatch.statusText || '').toLowerCase();
   const isStumps = Boolean(
