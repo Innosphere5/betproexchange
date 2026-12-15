@@ -500,31 +500,44 @@ export default function TeenPattiPage() {
         {/* Ready to Start Overlay Gate */}
         {!isJoined && (
           <div className="absolute inset-0 z-40 bg-[#050911]/85 backdrop-blur-md rounded-3xl flex items-center justify-center p-4">
-            <div className="w-full max-w-md bg-[#0f172a] border border-amber-500/40 rounded-3xl p-6 sm:p-8 text-center shadow-[0_0_50px_rgba(245,158,11,0.2)] space-y-5">
-              <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-emerald-500/20 to-amber-500/20 border border-emerald-400/40 flex items-center justify-center text-3xl">
-                🃏
-              </div>
-              <div className="space-y-1.5">
-                <span className="inline-block px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-black uppercase tracking-widest">
-                  Exchange Teen Patti
-                </span>
-                <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-                  Back, Lay & Pair Plus
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-400">
-                  Play Player A vs B with <strong className="text-blue-400">Back</strong> & <strong className="text-rose-400">Lay</strong> at 1.98 plus up to <strong className="text-amber-400">45:1 Pair Plus</strong> payouts.
-                </p>
+            <div className="w-full max-w-md bg-[#0b1322] border border-amber-500/40 rounded-3xl overflow-hidden shadow-[0_0_55px_rgba(245,158,11,0.25)]">
+              {/* Teen Patti Hero Thumbnail */}
+              <div className="relative w-full h-44 sm:h-52 overflow-hidden bg-[#071510]">
+                <img
+                  src="/images/teenpatti_banner.png"
+                  alt="Teen Patti Gameplay"
+                  className="w-full h-full object-cover object-center"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0b1322] via-[#0b1322]/25 to-transparent" />
+                <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/70 border border-emerald-400/50 text-emerald-300 text-[10px] font-black uppercase tracking-widest backdrop-blur-md">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                  Live Table Ready
+                </div>
               </div>
 
-              <button
-                type="button"
-                onClick={handleReadyToStart}
-                disabled={isStarting}
-                className="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 via-green-400 to-teal-400 text-slate-950 font-black text-sm uppercase tracking-[0.18em] shadow-[0_10px_30px_-5px_rgba(16,185,129,0.55)] hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2 touch-manipulation"
-              >
-                <span>▶</span>
-                <span>{isStarting ? "Starting Table..." : "Ready to Start"}</span>
-              </button>
+              <div className="p-5 sm:p-6 pt-3 text-center space-y-4">
+                <div className="space-y-1.5">
+                  <span className="inline-block px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-black uppercase tracking-widest">
+                    Exchange Teen Patti
+                  </span>
+                  <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+                    Back, Lay & Pair Plus
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-300">
+                    Play Player A vs B with <strong className="text-blue-400">Back</strong> & <strong className="text-rose-400">Lay</strong> at 1.98 plus up to <strong className="text-amber-400">45:1 Pair Plus</strong> payouts.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleReadyToStart}
+                  disabled={isStarting}
+                  className="w-full py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-emerald-500 via-green-400 to-teal-400 text-slate-950 font-black text-sm uppercase tracking-[0.18em] shadow-[0_10px_30px_-5px_rgba(16,185,129,0.55)] hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2 touch-manipulation"
+                >
+                  <span>▶</span>
+                  <span>{isStarting ? "Starting Table..." : "Ready to Start"}</span>
+                </button>
+              </div>
             </div>
           </div>
         )}

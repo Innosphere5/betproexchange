@@ -58,6 +58,7 @@ const CardsIcon = () => (
 const navItems = [
   { label: "Casino", icon: <CasinoIcon />, link: "/dashboard/casino" },
   { label: "Teen Patti", icon: <CardsIcon />, link: "/dashboard/teenpatti" },
+  { label: "Aviator", icon: <PlaneIcon />, link: "/dashboard/aviator" },
   {
     label: "Cricket",
     icon: <CricketIcon />,
