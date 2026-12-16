@@ -144,7 +144,7 @@ export default function BroadcastScorecard({ actualMatch, scoreAgeSec = 0 }) {
     return "Match in progress";
   }, [score.remRuns, score.remBalls, score.target, score.statusText, activeBattingTeamName, activeTeamStats, oversNumeric, oversStr]);
 
-  // Determine Run Rate Chart parameters + curve + Wicket marker coordinates
+  // Determine Run Rate Chart parameters from REAL API data (no fake waves or synthetic W markers)
   const activeInnsDisplayTeam =
     selectedInnsTeam === "teamA"
       ? teamAName
@@ -152,14 +152,34 @@ export default function BroadcastScorecard({ actualMatch, scoreAgeSec = 0 }) {
         ? teamBName
         : activeBattingTeamName;
 
-  const crrVal = Math.max(0.5, parseFloat(score.runRate) || (oversNumeric > 0 ? activeTeamStats.runs / oversNumeric : 3.2));
+  const perInnings = score.inningsStats?.perInnings || {};
+  const isViewingActiveInnings =
+    selectedInnsTeam === "active" ||
+    (selectedInnsTeam === "teamA" && isTeamABatting) ||
+    (selectedInnsTeam === "teamB" && !isTeamABatting);
+
+  const selectedInnSummary =
+    selectedInnsTeam === "teamA"
+      ? perInnings.teamA
+      : selectedInnsTeam === "teamB"
+        ? perInnings.teamB
+        : null;
+
+  const selectedOversNumeric = isViewingActiveInnings
+    ? oversNumeric
+    : (Number(selectedInnSummary?.overs) || 0);
+
+  const crrVal = isViewingActiveInnings
+    ? Math.max(0, parseFloat(score.runRate) || (oversNumeric > 0 ? activeTeamStats.runs / oversNumeric : 0))
+    : Math.max(0, Number(selectedInnSummary?.crr) || 0);
+
   const yMax = crrVal > 12 ? 16 : crrVal > 8 ? 12 : crrVal > 5 ? 8 : 4;
   const maxOversAxis =
-    actualMatch?.format === "TEST" || oversNumeric > 50
-      ? Math.max(100, Math.ceil((oversNumeric + 10) / 20) * 20)
+    actualMatch?.format === "TEST" || selectedOversNumeric > 50 || oversNumeric > 50
+      ? Math.max(100, Math.ceil((Math.max(selectedOversNumeric, oversNumeric) + 10) / 20) * 20)
       : actualMatch?.format === "T10"
         ? 10
-        : (actualMatch?.format === "ODI" || score.oversPerInnings === 50 || oversNumeric > 20)
+        : (actualMatch?.format === "ODI" || score.oversPerInnings === 50 || selectedOversNumeric > 20 || oversNumeric > 20)
           ? 50
           : 20;
 
@@ -180,37 +200,59 @@ export default function BroadcastScorecard({ actualMatch, scoreAgeSec = 0 }) {
     const plotW = W - padLeft - padRight;
     const plotH = H - padTop - padBot;
 
-    const currentXFrac = Math.min(1, Math.max(0.06, oversNumeric / maxOversAxis || 0.25));
-    const numPoints = 18;
-    const points = [];
-    const wicketsToPlace = Math.min(10, Number(activeTeamStats.wickets || 0));
+    const toCoord = (overVal, rateVal) => {
+      const ovClamped = Math.max(0, Math.min(maxOversAxis, Number(overVal) || 0));
+      const rClamped = Math.max(0, Math.min(yMax, Number(rateVal) || 0));
+      return {
+        x: padLeft + (ovClamped / maxOversAxis) * plotW,
+        y: padTop + plotH - (rClamped / yMax) * plotH,
+        over: ovClamped,
+        val: rClamped,
+      };
+    };
 
-    for (let i = 0; i <= numPoints; i++) {
-      const t = i / numPoints;
-      const xFrac = t * currentXFrac;
-      const wave =
-        Math.sin(t * 9.5) * (crrVal * 0.14) +
-        Math.cos(t * 5.2) * (crrVal * 0.09);
-      const val = Math.max(0.2, Math.min(yMax * 0.96, crrVal * (0.45 + 0.55 * Math.sqrt(t)) + wave * (1 - t * 0.4)));
-      const x = padLeft + xFrac * plotW;
-      const y = padTop + plotH - (Math.min(yMax, val) / yMax) * plotH;
-      points.push({ x, y, val });
+    // Use real observed over-by-over CRR points when available; otherwise plot linear real progression to current (overs, CRR)
+    const rawHistory = isViewingActiveInnings && Array.isArray(score.inningsStats?.overRates)
+      ? score.inningsStats.overRates
+      : [];
+    const realSeries = rawHistory
+      .filter((pt) => pt && Number.isFinite(Number(pt.over)) && Number.isFinite(Number(pt.crr)) && Number(pt.over) > 0)
+      .sort((a, b) => Number(a.over) - Number(b.over));
+
+    const points = [];
+    if (selectedOversNumeric > 0) {
+      const startRate = realSeries.length > 0 ? Number(realSeries[0].crr) : crrVal;
+      points.push(toCoord(0, startRate));
+      for (const pt of realSeries) {
+        points.push(toCoord(pt.over, pt.crr));
+      }
+      const lastOv = realSeries.length > 0 ? Number(realSeries[realSeries.length - 1].over) : -1;
+      if (Math.abs(lastOv - selectedOversNumeric) > 0.05) {
+        points.push(toCoord(selectedOversNumeric, crrVal));
+      }
+    } else {
+      points.push(toCoord(0, 0));
     }
 
     const pathD = points
       .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
       .join(" ");
 
-    const areaD = `${pathD} L ${points[points.length - 1].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`;
+    const areaD = points.length > 1
+      ? `${pathD} L ${points[points.length - 1].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`
+      : "";
 
-    const wicketMarkers = [];
-    for (let w = 1; w <= wicketsToPlace; w++) {
-      const idx = Math.min(points.length - 1, Math.max(1, Math.round((w / (wicketsToPlace + 0.4)) * (points.length - 1))));
-      wicketMarkers.push(points[idx]);
-    }
+    // Only plot wicket markers at REAL observed wicket coordinates (never synthetic/fabricated [W] boxes)
+    const realWickets = isViewingActiveInnings && Array.isArray(score.inningsStats?.wicketOvers)
+      ? score.inningsStats.wicketOvers
+      : [];
+    const wicketMarkers = realWickets
+      .filter((w) => w && Number.isFinite(Number(w.over)) && Number(w.over) > 0 && Number(w.over) <= selectedOversNumeric + 0.6)
+      .map((w) => toCoord(w.over, Number.isFinite(Number(w.crr)) ? Number(w.crr) : crrVal));
 
-    return { W, H, padLeft, padRight, padTop, padBot, plotW, plotH, pathD, areaD, wicketMarkers };
-  }, [oversNumeric, maxOversAxis, crrVal, yMax, activeTeamStats.wickets]);
+    const endPoint = points[points.length - 1] || toCoord(0, 0);
+    return { W, H, padLeft, padRight, padTop, padBot, plotW, plotH, pathD, areaD, wicketMarkers, endPoint };
+  }, [isViewingActiveInnings, selectedOversNumeric, maxOversAxis, crrVal, yMax, score.inningsStats]);
 
   const currentOverWhole = Math.floor(oversNumeric);
   const currentOverBalls = (Array.isArray(score.thisOver) ? score.thisOver : [])
@@ -354,8 +396,8 @@ export default function BroadcastScorecard({ actualMatch, scoreAgeSec = 0 }) {
                 );
               })}
 
-              {/* Area + Run Rate Curve */}
-              <path d={chartGeometry.areaD} fill="url(#bpxRunRateGrad)" />
+              {/* Area + Real Run Rate Curve */}
+              {chartGeometry.areaD && <path d={chartGeometry.areaD} fill="url(#bpxRunRateGrad)" />}
               <path
                 d={chartGeometry.pathD}
                 fill="none"
@@ -364,11 +406,21 @@ export default function BroadcastScorecard({ actualMatch, scoreAgeSec = 0 }) {
                 strokeLinejoin="round"
                 strokeLinecap="round"
               />
+              {chartGeometry.endPoint && (
+                <circle
+                  cx={chartGeometry.endPoint.x}
+                  cy={chartGeometry.endPoint.y}
+                  r="2.4"
+                  fill="#38bdf8"
+                  stroke="#ffffff"
+                  strokeWidth="0.7"
+                />
+              )}
 
-              {/* Wicket [W] Markers along curve */}
+              {/* Real Wicket [W] Markers (only at verified observed wicket overs) */}
               {chartGeometry.wicketMarkers.map((pt, idx) => (
                 <g key={idx} transform={`translate(${pt.x - 4.5}, ${pt.y - 4.5})`}>
-                  <rect width="9" height="9" rx="1.5" fill="#1d4ed8" stroke="#93c5fd" strokeWidth="0.6" />
+                  <rect width="9" height="9" rx="1.5" fill="#dc2626" stroke="#fca5a5" strokeWidth="0.6" />
                   <text x="4.5" y="6.8" textAnchor="middle" fill="#ffffff" fontSize="6.5" fontWeight="900">
                     W
                   </text>
