@@ -1,9 +1,18 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { Info, Tv, Clock, Trophy, Users, ShieldCheck, ChevronDown, CheckCircle2, Lock, X, Volume2, ArrowLeft } from "lucide-react";
+import { Info, Tv, Clock, Trophy, Users, ShieldCheck, ChevronDown, CheckCircle2, Lock, X, Volume2, VolumeX, ArrowLeft } from "lucide-react";
 import { useDashboard } from "./DashboardLayout";
 import { getApiUrl } from "../lib/apiConfig";
 import { formatTossBannerText } from "../lib/tossFormat";
 import { isTestMatchFormat, getDefaultTiedMatchMarket, deriveComplementaryBookmakerOdds } from "../lib/matchFormat";
+import {
+  CALLOUT_TONE_CLASSES,
+  resolveBallCallout,
+  oversToTotalBalls,
+  buildDeliverySignature,
+  unlockBallAudio,
+  attachAutoAudioUnlockListeners,
+  speakBallCallout,
+} from "../lib/ballCallout";
 import BroadcastScorecard from "./BroadcastScorecard";
 
 export default function MatchDetail({ matchId, onSelectOutcome }) {
@@ -19,6 +28,20 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
   // Score staleness tracker — seconds since last score update (displayed in live strip)
   const [scoreAgeSec, setScoreAgeSec] = useState(0);
+
+  // Live Ball-by-Ball Callout & Audible Voice Commentary
+  const [ballVoiceEnabled, setBallVoiceEnabled] = useState(true);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("bpx_ball_voice_enabled") === "false") {
+        setBallVoiceEnabled(false);
+      }
+    } catch {}
+  }, []);
+  const [ballPulse, setBallPulse] = useState(false);
+  const [activeBallCallout, setActiveBallCallout] = useState({ label: "BALL", speech: "", tone: "emerald", token: "" });
+  const ballTrackerRef = useRef({ matchId: null, initialized: false, sig: "", innings: 1, runs: 0, wickets: 0, balls: 0, thisOverKey: "" });
+  const ballPulseTimerRef = useRef(null);
 
   // Auto-remove settled toss market from UI (20 minutes after result declaration)
   const TOSS_HIDE_DELAY_MS = 20 * 60 * 1000; // 20 minutes
@@ -569,6 +592,9 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
             batsmen: data.batsmen ?? prev?.score?.batsmen,
             bowler: data.bowler ?? prev?.score?.bowler,
             lastBall: data.lastBall ?? prev?.score?.lastBall,
+            lastBallEvent: data.lastBallEvent ?? prev?.score?.lastBallEvent,
+            lastBallSpeakText: data.lastBallSpeakText ?? prev?.score?.lastBallSpeakText,
+            lastBallAudioClip: data.lastBallAudioClip ?? prev?.score?.lastBallAudioClip,
             periods: data.periods ?? prev?.score?.periods,
             lastUpdated: new Date()
           }
@@ -1104,8 +1130,102 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
   useEffect(() => {
     return () => {
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+      if (ballPulseTimerRef.current) clearTimeout(ballPulseTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    return attachAutoAudioUnlockListeners();
+  }, []);
+
+  useEffect(() => {
+    if (!actualMatch?.score) return;
+    const sc = actualMatch.score;
+    const isTeamBBatting = sc.battingTeam === 'teamB' || (Number(sc.target) > 0 && !sc.battingTeam);
+    const activeRunsStr = isTeamBBatting ? (sc.teamB_runs || '0') : (sc.teamA_runs || '0');
+    let curRuns = 0;
+    let curWickets = Number(isTeamBBatting ? (sc.teamB_wickets ?? sc.wickets ?? 0) : (sc.teamA_wickets ?? sc.wickets ?? 0)) || 0;
+    if (activeRunsStr) {
+      const parts = String(activeRunsStr).split(/[\/-]/);
+      curRuns = parseInt(parts[0], 10) || 0;
+      if (parts[1] !== undefined && parts[1] !== '') {
+        curWickets = parseInt(parts[1], 10) || curWickets;
+      }
+    }
+    const curOvers = sc.overs || '0';
+    const curBalls = oversToTotalBalls(curOvers);
+    const curInnings = Number(sc.innings) || 1;
+    const curThisOver = (Array.isArray(sc.thisOver) ? sc.thisOver : [])
+      .map(b => String(b ?? '').trim().replace(/^(\d+)B$/i, '$1'))
+      .filter(Boolean)
+      .slice(-6);
+    const curPrevOver = (Array.isArray(sc.prevOver) ? sc.prevOver : [])
+      .map(b => String(b ?? '').trim().replace(/^(\d+)B$/i, '$1'))
+      .filter(Boolean);
+    const curThisOverKey = curThisOver.join(' ');
+    const nextSig = buildDeliverySignature({
+      matchId,
+      innings: curInnings,
+      overs: curOvers,
+      runs: curRuns,
+      wickets: curWickets,
+      thisOverList: curThisOver,
+    });
+
+    const prev = ballTrackerRef.current;
+    const isSameTrackingMatch = prev.matchId === matchId && prev.initialized;
+    const sameInnings = isSameTrackingMatch && prev.innings === curInnings;
+    const thisOverChanged = sameInnings && curThisOverKey !== prev.thisOverKey;
+    const runsDelta = sameInnings ? Math.max(0, curRuns - prev.runs) : 0;
+    const wicketsDelta = sameInnings ? Math.max(0, curWickets - prev.wickets) : 0;
+    const ballsDelta = sameInnings ? Math.max(0, curBalls - prev.balls) : 0;
+    const hasScoreAdvance = sameInnings && (runsDelta > 0 || wicketsDelta > 0 || ballsDelta > 0);
+
+    const resolved = resolveBallCallout({
+      thisOverList: curThisOver,
+      prevOverList: curPrevOver,
+      lastBall: sc.lastBall || '',
+      overs: curOvers,
+      delta: sameInnings ? { thisOverChanged, hasScoreAdvance, runsDelta, wicketsDelta, ballsDelta } : null,
+    });
+    setActiveBallCallout(resolved);
+
+    const isNewDelivery = isSameTrackingMatch && nextSig !== prev.sig && (thisOverChanged || hasScoreAdvance);
+    ballTrackerRef.current = {
+      matchId,
+      initialized: true,
+      sig: nextSig,
+      innings: curInnings,
+      runs: curRuns,
+      wickets: curWickets,
+      balls: curBalls,
+      thisOverKey: curThisOverKey,
+    };
+
+    if (isNewDelivery && isLive && !isCompleted && resolved?.speech) {
+      setBallPulse(true);
+      if (ballPulseTimerRef.current) clearTimeout(ballPulseTimerRef.current);
+      ballPulseTimerRef.current = setTimeout(() => setBallPulse(false), 800);
+      if (ballVoiceEnabled) {
+        speakBallCallout(resolved.speech, { tone: resolved.tone, enabled: true });
+      }
+    }
+  }, [
+    matchId,
+    isLive,
+    isCompleted,
+    ballVoiceEnabled,
+    actualMatch?.score?.overs,
+    actualMatch?.score?.innings,
+    actualMatch?.score?.teamA_runs,
+    actualMatch?.score?.teamB_runs,
+    actualMatch?.score?.wickets,
+    actualMatch?.score?.teamA_wickets,
+    actualMatch?.score?.teamB_wickets,
+    actualMatch?.score?.thisOver,
+    actualMatch?.score?.prevOver,
+    actualMatch?.score?.lastBall,
+  ]);
 
   // ── Score staleness ticker ─────────────────────────────────────────────────
   // Updates every second so users can see exactly how old the displayed score is.
@@ -1416,10 +1536,29 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 text-xs font-black uppercase text-[#00e676]">
-                  <span className="tracking-widest">SINGLE</span>
-                  <Volume2 size={16} className="text-[#00e676]" />
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    unlockBallAudio();
+                    const next = !ballVoiceEnabled;
+                    setBallVoiceEnabled(next);
+                    try { localStorage.setItem('bpx_ball_voice_enabled', String(next)); } catch {}
+                    if (next && activeBallCallout?.speech) {
+                      speakBallCallout(activeBallCallout.speech, { tone: activeBallCallout.tone, enabled: true });
+                    } else if (!next && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                      window.speechSynthesis.cancel();
+                    }
+                  }}
+                  title={ballVoiceEnabled ? 'Voice commentary ON (click to mute)' : 'Voice commentary MUTED (click to unmute)'}
+                  className={`flex items-center gap-2 text-xs font-black uppercase cursor-pointer select-none transition-transform active:scale-95 ${CALLOUT_TONE_CLASSES[activeBallCallout?.tone] || 'text-[#00e676]'} ${ballPulse ? 'scale-110' : ''}`}
+                >
+                  <span className="tracking-widest">{activeBallCallout?.label || 'BALL'}</span>
+                  {ballVoiceEnabled ? (
+                    <Volume2 size={16} className={CALLOUT_TONE_CLASSES[activeBallCallout?.tone] || 'text-[#00e676]'} />
+                  ) : (
+                    <VolumeX size={16} className="text-gray-400" />
+                  )}
+                </button>
               </div>
             </div>
           );

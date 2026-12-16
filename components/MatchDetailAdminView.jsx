@@ -25,6 +25,15 @@ import io from "socket.io-client";
 import { getApiUrl, isServerlessBackend } from "@/lib/apiConfig";
 import { formatTossBannerText } from "@/lib/tossFormat";
 import { isTestMatchFormat, getDefaultTiedMatchMarket, deriveComplementaryBookmakerOdds } from "@/lib/matchFormat";
+import {
+  CALLOUT_TONE_CLASSES,
+  resolveBallCallout,
+  oversToTotalBalls,
+  buildDeliverySignature,
+  unlockBallAudio,
+  attachAutoAudioUnlockListeners,
+  speakBallCallout,
+} from "@/lib/ballCallout";
 
 export default function MatchDetailAdminView({
   role = "admin",
@@ -53,6 +62,8 @@ export default function MatchDetailAdminView({
   const [error, setError] = useState(null);
   const [userSession, setUserSession] = useState(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [adminBallCallout, setAdminBallCallout] = useState({ label: "BALL", speech: "", tone: "emerald", token: "" });
+  const adminBallTrackerRef = useRef({ matchId: null, initialized: false, sig: "", innings: 1, runs: 0, wickets: 0, balls: 0, thisOverKey: "" });
   const [isMatchedBetsOpen, setIsMatchedBetsOpen] = useState(true);
   const [isOpenBetsOpen, setIsOpenBetsOpen] = useState(true);
   const [isFullBetListOpen, setIsFullBetListOpen] = useState(false);
@@ -607,11 +618,79 @@ export default function MatchDetailAdminView({
       remRuns,
       remBalls,
       thisOverList,
+      prevOverList: (Array.isArray(sc.prevOver) ? sc.prevOver : []).map((b) => String(b ?? "").trim().replace(/^(\d+)B$/i, "$1")).filter(Boolean),
+      lastBall: sc.lastBall || "",
+      innings: Number(sc.innings) || 1,
       isBattingA,
       isBattingB,
       periods: sc.periods || null
     };
   }, [matchData?.score]);
+
+  useEffect(() => {
+    return attachAutoAudioUnlockListeners();
+  }, []);
+
+  useEffect(() => {
+    if (!matchData?.score) return;
+    const activeScore = scoreData.isBattingB ? scoreData.parsedB : scoreData.parsedA;
+    const curRuns = Number(activeScore?.runs) || 0;
+    const curWickets = Number(activeScore?.wickets) || 0;
+    const curBalls = oversToTotalBalls(scoreData.displayOvers);
+    const curThisOverKey = scoreData.thisOverList.join(" ");
+    const nextSig = buildDeliverySignature({
+      matchId,
+      innings: scoreData.innings,
+      overs: scoreData.displayOvers,
+      runs: curRuns,
+      wickets: curWickets,
+      thisOverList: scoreData.thisOverList,
+    });
+
+    const prev = adminBallTrackerRef.current;
+    const isSameTracking = prev.matchId === matchId && prev.initialized;
+    const sameInnings = isSameTracking && prev.innings === scoreData.innings;
+    const thisOverChanged = sameInnings && curThisOverKey !== prev.thisOverKey;
+    const runsDelta = sameInnings ? Math.max(0, curRuns - prev.runs) : 0;
+    const wicketsDelta = sameInnings ? Math.max(0, curWickets - prev.wickets) : 0;
+    const ballsDelta = sameInnings ? Math.max(0, curBalls - prev.balls) : 0;
+    const hasScoreAdvance = sameInnings && (runsDelta > 0 || wicketsDelta > 0 || ballsDelta > 0);
+
+    const resolved = resolveBallCallout({
+      thisOverList: scoreData.thisOverList,
+      prevOverList: scoreData.prevOverList,
+      lastBall: scoreData.lastBall,
+      overs: scoreData.displayOvers,
+      delta: sameInnings ? { thisOverChanged, hasScoreAdvance, runsDelta, wicketsDelta, ballsDelta } : null,
+    });
+    setAdminBallCallout(resolved);
+
+    const isNewDelivery = isSameTracking && nextSig !== prev.sig && (thisOverChanged || hasScoreAdvance);
+    adminBallTrackerRef.current = {
+      matchId,
+      initialized: true,
+      sig: nextSig,
+      innings: scoreData.innings,
+      runs: curRuns,
+      wickets: curWickets,
+      balls: curBalls,
+      thisOverKey: curThisOverKey,
+    };
+
+    const liveStatus = matchData?.status === "live" || matchData?.inplay === true;
+    const completedStatus = matchData?.status === "completed" || Boolean(matchData?.winner);
+    if (isNewDelivery && liveStatus && !completedStatus && soundEnabled && resolved?.speech) {
+      speakBallCallout(resolved.speech, { tone: resolved.tone, enabled: true });
+    }
+  }, [
+    matchId,
+    matchData?.score,
+    matchData?.status,
+    matchData?.inplay,
+    matchData?.winner,
+    soundEnabled,
+    scoreData,
+  ]);
 
   // ── Retrieve Runner Net Exposure Strictly Isolated Per Market ─────────────
   const getRunnerExposure = useCallback(
@@ -1807,10 +1886,22 @@ export default function MatchDetailAdminView({
                   )}
                 </div>
                 <button
-                  onClick={() => setSoundEnabled((prev) => !prev)}
-                  className="text-white/90 hover:text-white transition-colors cursor-pointer p-0.5"
+                  onClick={() => {
+                    unlockBallAudio();
+                    const next = !soundEnabled;
+                    setSoundEnabled(next);
+                    if (next && adminBallCallout?.speech) {
+                      speakBallCallout(adminBallCallout.speech, { tone: adminBallCallout.tone, enabled: true });
+                    } else if (!next && typeof window !== "undefined" && "speechSynthesis" in window) {
+                      window.speechSynthesis.cancel();
+                    }
+                  }}
+                  className="text-white/90 hover:text-white transition-colors cursor-pointer p-0.5 flex items-center gap-1.5"
                   title={soundEnabled ? "Mute commentary" : "Unmute commentary"}
                 >
+                  <span className={`text-[10px] font-black uppercase tracking-wider ${CALLOUT_TONE_CLASSES[adminBallCallout?.tone] || "text-[#00e676]"}`}>
+                    {adminBallCallout?.label || "BALL"}
+                  </span>
                   {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
                 </button>
               </div>
