@@ -27,6 +27,8 @@ import { formatTossBannerText } from "@/lib/tossFormat";
 import { isTestMatchFormat, getDefaultTiedMatchMarket, deriveComplementaryBookmakerOdds } from "@/lib/matchFormat";
 import {
   CALLOUT_TONE_CLASSES,
+  BALL_CHALOO_CALLOUT,
+  getAudioClipForLabel,
   resolveBallCallout,
   oversToTotalBalls,
   buildDeliverySignature,
@@ -62,6 +64,9 @@ export default function MatchDetailAdminView({
   const [error, setError] = useState(null);
   const [userSession, setUserSession] = useState(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const soundEnabledRef = useRef(true);
+  useEffect(() => { soundEnabledRef.current = soundEnabled; }, [soundEnabled]);
+  const [isBallChaloo, setIsBallChaloo] = useState(false);
   const [adminBallCallout, setAdminBallCallout] = useState({ label: "BALL", speech: "", tone: "emerald", token: "" });
   const adminBallTrackerRef = useRef({ matchId: null, initialized: false, sig: "", innings: 1, runs: 0, wickets: 0, balls: 0, thisOverKey: "" });
   const [isMatchedBetsOpen, setIsMatchedBetsOpen] = useState(true);
@@ -214,6 +219,9 @@ export default function MatchDetailAdminView({
     const handleMarketOddsUpdate = (data) => {
       const incomingId = String(data.matchId ?? data.matchIdNum ?? "");
       if (String(matchId) === incomingId) {
+        if (typeof data.ballChaloo === "boolean") {
+          setIsBallChaloo(data.ballChaloo);
+        }
         if (data.marketStatus && !data.runners) {
           setMatchData((prev) => ({
             ...(prev || {}),
@@ -246,7 +254,8 @@ export default function MatchDetailAdminView({
           bookmakerDepthLayA: bmRunnerA?.depthLay ?? prev?.bookmakerDepthLayA,
           bookmakerDepthBackB: bmRunnerB?.depthBack ?? prev?.bookmakerDepthBackB,
           bookmakerDepthLayB: bmRunnerB?.depthLay ?? prev?.bookmakerDepthLayB,
-          bookmakerMarketStatus: data.bookmakerMarketStatus || prev?.bookmakerMarketStatus || "OPEN"
+          bookmakerMarketStatus: data.bookmakerMarketStatus || prev?.bookmakerMarketStatus || "OPEN",
+          ballChaloo: typeof data.ballChaloo === "boolean" ? data.ballChaloo : prev?.ballChaloo
         }));
       }
     };
@@ -270,7 +279,8 @@ export default function MatchDetailAdminView({
           bookmakerLayA: data.bookmakerLayA ?? prev?.bookmakerLayA,
           bookmakerBackB: data.bookmakerBackB ?? prev?.bookmakerBackB,
           bookmakerLayB: data.bookmakerLayB ?? prev?.bookmakerLayB,
-          bookmakerMarketStatus: data.bookmakerMarketStatus || prev?.bookmakerMarketStatus || "OPEN"
+          bookmakerMarketStatus: data.bookmakerMarketStatus || prev?.bookmakerMarketStatus || "OPEN",
+          ballChaloo: typeof data.ballChaloo === "boolean" ? data.ballChaloo : prev?.ballChaloo
         }));
       }
     };
@@ -333,9 +343,41 @@ export default function MatchDetailAdminView({
     const handleFancyUpdate = (data) => {
       const incomingId = String(data.matchId ?? "");
       if (String(matchId) === incomingId) {
+        if (typeof data.ballChaloo === "boolean") {
+          setIsBallChaloo(data.ballChaloo);
+        }
         setMatchData((prev) => ({
           ...(prev || {}),
+          ...(typeof data.ballChaloo === "boolean" ? { ballChaloo: data.ballChaloo } : {}),
           fancyMarkets: data.fancyMarkets ?? prev?.fancyMarkets
+        }));
+      }
+    };
+
+    const handleBallEventUpdate = (data) => {
+      if (!isSameMatch(data?.matchId, matchId) && !isSameMatch(data?.altMatchId, matchId)) return;
+      const isChaloo = Boolean(data?.ballChaloo === true || String(data?.event || "").toUpperCase().includes("BALL CHALOO"));
+      if (isChaloo) {
+        setIsBallChaloo(true);
+        setMatchData((prev) => ({
+          ...(prev || {}),
+          ballChaloo: true,
+          bookmakerMarketStatus: "SUSPENDED",
+        }));
+        if (soundEnabledRef.current) {
+          speakBallCallout(data?.speakText || BALL_CHALOO_CALLOUT.speech, {
+            tone: BALL_CHALOO_CALLOUT.tone,
+            enabled: true,
+            audioClip: data?.audioClip || BALL_CHALOO_CALLOUT.audioClip,
+            apiUrl: getApiUrl(),
+          });
+        }
+      } else if (data?.ballChaloo === false) {
+        setIsBallChaloo(false);
+        setMatchData((prev) => ({
+          ...(prev || {}),
+          ballChaloo: false,
+          bookmakerMarketStatus: prev?.bookmakerMarketStatus === "SUSPENDED" ? "OPEN" : prev?.bookmakerMarketStatus,
         }));
       }
     };
@@ -452,6 +494,7 @@ export default function MatchDetailAdminView({
     socket.on("tied_match_market_update", handleTiedMatchUpdate);
     socket.on("betfair_fancy_market_update", handleBetfairFancyUpdate);
     socket.on("live_score_update", handleScoreUpdate);
+    socket.on("ball_event_update", handleBallEventUpdate);
     socket.on("match_updated", handleMatchUpdate);
     socket.on("bet_placed", () => fetchAllData(true));
     socket.on("bet_settled", () => fetchAllData(true));
@@ -470,6 +513,7 @@ export default function MatchDetailAdminView({
       socket.off("tied_match_market_update", handleTiedMatchUpdate);
       socket.off("betfair_fancy_market_update", handleBetfairFancyUpdate);
       socket.off("live_score_update", handleScoreUpdate);
+      socket.off("ball_event_update", handleBallEventUpdate);
       socket.off("match_updated", handleMatchUpdate);
       socket.disconnect();
     };
@@ -680,7 +724,13 @@ export default function MatchDetailAdminView({
     const liveStatus = matchData?.status === "live" || matchData?.inplay === true;
     const completedStatus = matchData?.status === "completed" || Boolean(matchData?.winner);
     if (isNewDelivery && liveStatus && !completedStatus && soundEnabled && resolved?.speech) {
-      speakBallCallout(resolved.speech, { tone: resolved.tone, enabled: true });
+      setIsBallChaloo(false);
+      speakBallCallout(resolved.speech, {
+        tone: resolved.tone,
+        enabled: true,
+        audioClip: getAudioClipForLabel(resolved.label),
+        apiUrl: getApiUrl(),
+      });
     }
   }, [
     matchId,
@@ -1088,7 +1138,15 @@ export default function MatchDetailAdminView({
   const bmLayOddsA = formatBmPrice(matchData?.bookmakerLayA || adminFallbackBm.bmLayA);
   const bmBackOddsB = formatBmPrice(matchData?.bookmakerBackB || adminFallbackBm.bmBackB);
   const bmLayOddsB = formatBmPrice(matchData?.bookmakerLayB || adminFallbackBm.bmLayB);
-  const isBookmakerSuspended = matchData?.bookmakerMarketStatus === "SUSPENDED" || (!matchData?.bookmakerBackA && !matchData?.backOddsA);
+  useEffect(() => {
+    if (typeof matchData?.ballChaloo === "boolean") {
+      setIsBallChaloo(matchData.ballChaloo);
+    }
+  }, [matchData?.ballChaloo]);
+
+  const effectiveAdminBallChaloo = Boolean(isBallChaloo && (matchData?.status === "live" || matchData?.inplay === true) && !(matchData?.status === "completed" || Boolean(matchData?.winner)));
+  const displayedAdminCallout = effectiveAdminBallChaloo ? BALL_CHALOO_CALLOUT : adminBallCallout;
+  const isBookmakerSuspended = matchData?.bookmakerMarketStatus === "SUSPENDED" || effectiveAdminBallChaloo || (!matchData?.bookmakerBackA && !matchData?.backOddsA);
 
   // Real cricket logic: if match is live, completed, or toss settled, Toss is closed
   const isUpcomingFutureMatch = matchData?.status === 'upcoming' && matchData?.startTime && new Date(matchData.startTime) > new Date() && !matchData?.tossWinner;
@@ -1890,8 +1948,13 @@ export default function MatchDetailAdminView({
                     unlockBallAudio();
                     const next = !soundEnabled;
                     setSoundEnabled(next);
-                    if (next && adminBallCallout?.speech) {
-                      speakBallCallout(adminBallCallout.speech, { tone: adminBallCallout.tone, enabled: true });
+                    if (next && displayedAdminCallout?.speech) {
+                      speakBallCallout(displayedAdminCallout.speech, {
+                        tone: displayedAdminCallout.tone,
+                        enabled: true,
+                        audioClip: getAudioClipForLabel(displayedAdminCallout.label),
+                        apiUrl: getApiUrl(),
+                      });
                     } else if (!next && typeof window !== "undefined" && "speechSynthesis" in window) {
                       window.speechSynthesis.cancel();
                     }
@@ -1899,8 +1962,8 @@ export default function MatchDetailAdminView({
                   className="text-white/90 hover:text-white transition-colors cursor-pointer p-0.5 flex items-center gap-1.5"
                   title={soundEnabled ? "Mute commentary" : "Unmute commentary"}
                 >
-                  <span className={`text-[10px] font-black uppercase tracking-wider ${CALLOUT_TONE_CLASSES[adminBallCallout?.tone] || "text-[#00e676]"}`}>
-                    {adminBallCallout?.label || "BALL"}
+                  <span className={`text-[10px] font-black uppercase tracking-wider ${CALLOUT_TONE_CLASSES[displayedAdminCallout?.tone] || "text-[#00e676]"}`}>
+                    {displayedAdminCallout?.label || "BALL"}
                   </span>
                   {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
                 </button>
@@ -2198,7 +2261,7 @@ export default function MatchDetailAdminView({
 
           {/* ══════════ SECTION 6: FANCY 2 MARKETS ══════════ */}
           {(isShowAll || selectedMarketType === "Fancy") && (() => {
-            const hasOpenFancy = (fancyMarkets || []).some(f => f.status === 'OPEN');
+            const hasOpenFancy = !effectiveAdminBallChaloo && (fancyMarkets || []).some(f => f.status === 'OPEN');
             return (
             <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden mb-2">
               <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-3">
@@ -2219,7 +2282,7 @@ export default function MatchDetailAdminView({
 
               <div className="divide-y divide-gray-100">
                 {fancyMarkets.map((fancy, fIdx) => {
-                  const isSuspended = fancy.status === 'SUSPENDED';
+                  const isSuspended = fancy.status === 'SUSPENDED' || effectiveAdminBallChaloo;
                   const isManuallyHeld = fancy.manualHold || (fancy.reasons && fancy.reasons.includes('MANUAL'));
                   return (
                     <div key={fIdx} className="relative flex items-center justify-between px-3 py-2 hover:bg-gray-50 transition-colors">
@@ -2233,7 +2296,7 @@ export default function MatchDetailAdminView({
                             <div className="flex items-center gap-1">
                               <span className="text-[#dc2626] font-black text-[12px] tracking-wider">SUSPENDED</span>
                               <span className="bg-red-100 text-[#b91c1c] border border-red-200 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase">
-                                {fancy.topReason || fancy.reasons?.[0] || 'SUSPENDED'}
+                                {effectiveAdminBallChaloo ? 'BALL_CHALOO' : (fancy.topReason || fancy.reasons?.[0] || 'SUSPENDED')}
                               </span>
                             </div>
                             {fancy.statusSince && (

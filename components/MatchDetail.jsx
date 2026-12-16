@@ -6,6 +6,8 @@ import { formatTossBannerText } from "../lib/tossFormat";
 import { isTestMatchFormat, getDefaultTiedMatchMarket, deriveComplementaryBookmakerOdds } from "../lib/matchFormat";
 import {
   CALLOUT_TONE_CLASSES,
+  BALL_CHALOO_CALLOUT,
+  getAudioClipForLabel,
   resolveBallCallout,
   oversToTotalBalls,
   buildDeliverySignature,
@@ -31,14 +33,20 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
   // Live Ball-by-Ball Callout & Audible Voice Commentary
   const [ballVoiceEnabled, setBallVoiceEnabled] = useState(true);
+  const ballVoiceEnabledRef = useRef(true);
   useEffect(() => {
     try {
       if (localStorage.getItem("bpx_ball_voice_enabled") === "false") {
         setBallVoiceEnabled(false);
+        ballVoiceEnabledRef.current = false;
       }
     } catch {}
   }, []);
+  useEffect(() => {
+    ballVoiceEnabledRef.current = ballVoiceEnabled;
+  }, [ballVoiceEnabled]);
   const [ballPulse, setBallPulse] = useState(false);
+  const [isBallChaloo, setIsBallChaloo] = useState(false);
   const [activeBallCallout, setActiveBallCallout] = useState({ label: "BALL", speech: "", tone: "emerald", token: "" });
   const ballTrackerRef = useRef({ matchId: null, initialized: false, sig: "", innings: 1, runs: 0, wickets: 0, balls: 0, thisOverKey: "" });
   const ballPulseTimerRef = useRef(null);
@@ -475,6 +483,8 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
               bookmakerLayB: socketOddsNewer ? (prev?.bookmakerLayB ?? data.bookmakerLayB) : (data.bookmakerLayB ?? prev?.bookmakerLayB),
               bookmakerBackDraw: socketOddsNewer ? (prev?.bookmakerBackDraw ?? data.bookmakerBackDraw) : (data.bookmakerBackDraw ?? prev?.bookmakerBackDraw),
               bookmakerLayDraw: socketOddsNewer ? (prev?.bookmakerLayDraw ?? data.bookmakerLayDraw) : (data.bookmakerLayDraw ?? prev?.bookmakerLayDraw),
+              bookmakerMarketStatus: socketOddsNewer ? (prev?.bookmakerMarketStatus ?? data.bookmakerMarketStatus) : (data.bookmakerMarketStatus ?? prev?.bookmakerMarketStatus),
+              ballChaloo: socketOddsNewer ? (prev?.ballChaloo ?? data.ballChaloo) : (data.ballChaloo ?? prev?.ballChaloo),
               lastUpdated: socketOddsNewer ? (prev?.lastUpdated || data.lastUpdated) : (data.lastUpdated || prev?.lastUpdated),
               score: socketScoreNewer
                 ? { ...(data.score || {}), ...(prev?.score || {}) }
@@ -511,9 +521,44 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
     const handleFancyUpdate = (data) => {
       if (isSameMatch(data.matchId, matchId)) {
+        if (typeof data.ballChaloo === 'boolean') {
+          setIsBallChaloo(data.ballChaloo);
+        }
         setFetchedMatch(prev => ({
           ...(prev || {}),
+          ...(typeof data.ballChaloo === 'boolean' ? { ballChaloo: data.ballChaloo } : {}),
           fancyMarkets: data.fancyMarkets
+        }));
+      }
+    };
+
+    const handleBallEventUpdate = (data) => {
+      if (!isSameMatch(data?.matchId, matchId) && !isSameMatch(data?.altMatchId, matchId)) return;
+      const isChaloo = Boolean(data?.ballChaloo === true || String(data?.event || '').toUpperCase().includes('BALL CHALOO'));
+      if (isChaloo) {
+        setIsBallChaloo(true);
+        setFetchedMatch(prev => ({
+          ...(prev || {}),
+          ballChaloo: true,
+          bookmakerMarketStatus: 'SUSPENDED',
+        }));
+        setBallPulse(true);
+        if (ballPulseTimerRef.current) clearTimeout(ballPulseTimerRef.current);
+        ballPulseTimerRef.current = setTimeout(() => setBallPulse(false), 800);
+        if (ballVoiceEnabledRef.current) {
+          speakBallCallout(data?.speakText || BALL_CHALOO_CALLOUT.speech, {
+            tone: BALL_CHALOO_CALLOUT.tone,
+            enabled: true,
+            audioClip: data?.audioClip || BALL_CHALOO_CALLOUT.audioClip,
+            apiUrl: getApiUrl(),
+          });
+        }
+      } else if (data?.ballChaloo === false) {
+        setIsBallChaloo(false);
+        setFetchedMatch(prev => ({
+          ...(prev || {}),
+          ballChaloo: false,
+          bookmakerMarketStatus: prev?.bookmakerMarketStatus === 'SUSPENDED' ? 'OPEN' : prev?.bookmakerMarketStatus,
         }));
       }
     };
@@ -698,6 +743,9 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
           lastSocketOddsServerTsRef.current = serverTs;
         }
         lastSocketOddsAtRef.current = Date.now();
+        if (typeof data.ballChaloo === 'boolean') {
+          setIsBallChaloo(data.ballChaloo);
+        }
         if (data.marketStatus && !data.runners) {
           setFetchedMatch(prev => ({
             ...(prev || {}),
@@ -742,6 +790,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
           bookmakerDepthBackB: bmRunnerB?.depthBack || prev?.bookmakerDepthBackB || '100',
           bookmakerDepthLayB: bmRunnerB?.depthLay || prev?.bookmakerDepthLayB || '100',
           bookmakerMarketStatus: data.bookmakerMarketStatus || prev?.bookmakerMarketStatus || 'OPEN',
+          ballChaloo: typeof data.ballChaloo === 'boolean' ? data.ballChaloo : prev?.ballChaloo,
           tossBackA: data.tossBackA !== undefined ? data.tossBackA : prev?.tossBackA,
           tossLayA: data.tossLayA !== undefined ? data.tossLayA : prev?.tossLayA,
           tossBackB: data.tossBackB !== undefined ? data.tossBackB : prev?.tossBackB,
@@ -783,6 +832,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     socket.on('even_odd_market_update', handleEvenOddUpdate);
     socket.on('tied_match_market_update', handleTiedMatchUpdate);
     socket.on('live_score_update', handleLiveScore);
+    socket.on('ball_event_update', handleBallEventUpdate);
     socket.on('match_updated', handleMatchUpdate);
     socket.on('match_settled', handleMatchSettled);
     socket.on('match_result', handleMatchSettled);
@@ -805,6 +855,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       socket.off('even_odd_market_update', handleEvenOddUpdate);
       socket.off('tied_match_market_update', handleTiedMatchUpdate);
       socket.off('live_score_update', handleLiveScore);
+      socket.off('ball_event_update', handleBallEventUpdate);
       socket.off('match_updated', handleMatchUpdate);
       socket.off('match_settled', handleMatchSettled);
       socket.off('match_result', handleMatchSettled);
@@ -1203,11 +1254,17 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     };
 
     if (isNewDelivery && isLive && !isCompleted && resolved?.speech) {
+      setIsBallChaloo(false);
       setBallPulse(true);
       if (ballPulseTimerRef.current) clearTimeout(ballPulseTimerRef.current);
       ballPulseTimerRef.current = setTimeout(() => setBallPulse(false), 800);
       if (ballVoiceEnabled) {
-        speakBallCallout(resolved.speech, { tone: resolved.tone, enabled: true });
+        speakBallCallout(resolved.speech, {
+          tone: resolved.tone,
+          enabled: true,
+          audioClip: getAudioClipForLabel(resolved.label),
+          apiUrl: getApiUrl(),
+        });
       }
     }
   }, [
@@ -1375,7 +1432,16 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     statusLower.includes('tea')
   );
 
-  const isBookmakerSuspended = actualMatch.bookmakerMarketStatus === 'SUSPENDED' || isStumps || (!bmBackOddsA && !bmBackOddsB);
+  useEffect(() => {
+    if (typeof actualMatch?.ballChaloo === 'boolean') {
+      setIsBallChaloo(actualMatch.ballChaloo);
+    }
+  }, [actualMatch?.ballChaloo]);
+
+  const effectiveBallChaloo = Boolean(isBallChaloo && isLive && !isCompleted);
+  const displayedCallout = effectiveBallChaloo ? BALL_CHALOO_CALLOUT : activeBallCallout;
+
+  const isBookmakerSuspended = actualMatch.bookmakerMarketStatus === 'SUSPENDED' || effectiveBallChaloo || isStumps || (!bmBackOddsA && !bmBackOddsB);
 
   const bookmakerRunners = [
     {
@@ -1543,18 +1609,23 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                     const next = !ballVoiceEnabled;
                     setBallVoiceEnabled(next);
                     try { localStorage.setItem('bpx_ball_voice_enabled', String(next)); } catch {}
-                    if (next && activeBallCallout?.speech) {
-                      speakBallCallout(activeBallCallout.speech, { tone: activeBallCallout.tone, enabled: true });
+                    if (next && displayedCallout?.speech) {
+                      speakBallCallout(displayedCallout.speech, {
+                        tone: displayedCallout.tone,
+                        enabled: true,
+                        audioClip: getAudioClipForLabel(displayedCallout.label),
+                        apiUrl: getApiUrl(),
+                      });
                     } else if (!next && typeof window !== 'undefined' && 'speechSynthesis' in window) {
                       window.speechSynthesis.cancel();
                     }
                   }}
                   title={ballVoiceEnabled ? 'Voice commentary ON (click to mute)' : 'Voice commentary MUTED (click to unmute)'}
-                  className={`flex items-center gap-2 text-xs font-black uppercase cursor-pointer select-none transition-transform active:scale-95 ${CALLOUT_TONE_CLASSES[activeBallCallout?.tone] || 'text-[#00e676]'} ${ballPulse ? 'scale-110' : ''}`}
+                  className={`flex items-center gap-2 text-xs font-black uppercase cursor-pointer select-none transition-transform active:scale-95 ${CALLOUT_TONE_CLASSES[displayedCallout?.tone] || 'text-[#00e676]'} ${ballPulse ? 'scale-110' : ''}`}
                 >
-                  <span className="tracking-widest">{activeBallCallout?.label || 'BALL'}</span>
+                  <span className="tracking-widest">{displayedCallout?.label || 'BALL'}</span>
                   {ballVoiceEnabled ? (
-                    <Volume2 size={16} className={CALLOUT_TONE_CLASSES[activeBallCallout?.tone] || 'text-[#00e676]'} />
+                    <Volume2 size={16} className={CALLOUT_TONE_CLASSES[displayedCallout?.tone] || 'text-[#00e676]'} />
                   ) : (
                     <VolumeX size={16} className="text-gray-400" />
                   )}
@@ -2102,7 +2173,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
       {/* 4. FANCY 2 MARKET SECTION */}
       {(activeTab === 'ALL' || activeTab === 'Fancy-2') && actualMatch.status !== 'completed' && actualMatch.fancyMarkets && actualMatch.fancyMarkets.length > 0 && (() => {
-        const hasOpenFancy = (actualMatch.fancyMarkets || []).some(f => f.status === 'OPEN');
+        const hasOpenFancy = !effectiveBallChaloo && (actualMatch.fancyMarkets || []).some(f => f.status === 'OPEN');
         return (
           <div className="order-2 flex flex-col px-2 mb-2">
             <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden">
@@ -2128,7 +2199,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
               <div className="divide-y divide-gray-100">
                 {actualMatch.fancyMarkets.map((fancy, fIdx) => {
-                  const isSuspended = fancy.status === 'SUSPENDED';
+                  const isSuspended = fancy.status === 'SUSPENDED' || effectiveBallChaloo;
                   return (
                     <div key={fIdx} className="relative flex items-center justify-between px-3 py-2 hover:bg-gray-50 transition-colors">
                       <div className="flex flex-col flex-1 min-w-0 pr-2">
