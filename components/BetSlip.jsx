@@ -1,18 +1,41 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { X, AlertCircle } from "lucide-react";
 import { useDashboard } from "./DashboardLayout";
 import { getApiUrl } from "../lib/apiConfig";
 import { SIDE, FANCY, oddsBet, fancyBet, slipProfitText, formatUnits } from "../lib/betCalc";
+import {
+  normalizeBetSettings,
+  getInitialStakeValue,
+  getQuickStakeValues,
+  getPlusStakeValues,
+  readStoredBetSettings,
+  saveStoredBetSettings,
+} from "../lib/betSettings";
 
 export default function BetSlip({ selection, onClose, type = "back" }) {
+  const router = useRouter();
   const { fetchWallet, updateWalletBalance, walletBalance, currentMatchMatchedCount } = useDashboard();
   const [errorMessage, setErrorMessage] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [betSettings, setBetSettings] = useState(() => readStoredBetSettings());
   const [odds, setOdds] = useState(selection?.price || 0);
-  const [stake, setStake] = useState("");
+  const [stake, setStake] = useState(() => getInitialStakeValue(readStoredBetSettings()));
   const [profitText, setProfitText] = useState("- / -");
+  const hasUserEditedStakeRef = useRef(false);
+  const lastSelectionKeyRef = useRef("");
+  const oddsRef = useRef(selection?.price || 0);
+  const stakeRef = useRef(stake);
+
+  useEffect(() => {
+    oddsRef.current = odds;
+  }, [odds]);
+
+  useEffect(() => {
+    stakeRef.current = stake;
+  }, [stake]);
 
   const updateCalculations = (stkVal, oddsVal) => {
     const s = Math.round(parseFloat(stkVal) || 0);
@@ -50,16 +73,91 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
     }
   };
 
+  // Keep stake settings synced with Profile Settings (localStorage event + fresh /api/auth/me)
+  useEffect(() => {
+    const applySettings = (rawSettings) => {
+      const normalized = normalizeBetSettings(rawSettings);
+      setBetSettings(normalized);
+      if (!hasUserEditedStakeRef.current) {
+        const initStake = getInitialStakeValue(normalized);
+        setStake(initStake);
+        stakeRef.current = initStake;
+        updateCalculations(initStake, oddsRef.current);
+      }
+    };
+
+    const handleSettingsUpdated = (e) => {
+      if (e?.detail?.settings) {
+        applySettings(e.detail.settings);
+      } else {
+        applySettings(readStoredBetSettings());
+      }
+    };
+
+    const handleStorage = (e) => {
+      if (e.key === "user_session") {
+        applySettings(readStoredBetSettings());
+      }
+    };
+
+    window.addEventListener("user-settings-updated", handleSettingsUpdated);
+    window.addEventListener("storage", handleStorage);
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const session = JSON.parse(localStorage.getItem("user_session") || "{}");
+        if (!session?.token) return;
+        const res = await fetch(`${getApiUrl()}/api/auth/me`, {
+          headers: { Authorization: `Bearer ${session.token}` },
+        });
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (!cancelled && data?.settings) {
+          const normalized = saveStoredBetSettings(data.settings);
+          setBetSettings(normalized);
+          if (!hasUserEditedStakeRef.current) {
+            const initStake = getInitialStakeValue(normalized);
+            setStake(initStake);
+            stakeRef.current = initStake;
+            updateCalculations(initStake, oddsRef.current);
+          }
+        }
+      } catch {}
+    })();
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("user-settings-updated", handleSettingsUpdated);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
+
   useEffect(() => {
     if (selection?.price !== undefined) {
+      const selectionKey = `${selection?.matchId || ""}:${selection?.marketType || ""}:${selection?.runner || ""}:${type}`;
+      const isNewSelection = lastSelectionKeyRef.current !== selectionKey;
+      lastSelectionKeyRef.current = selectionKey;
+
       setOdds(selection.price);
+      oddsRef.current = selection.price;
       setErrorMessage(null);
-      updateCalculations(stake, selection.price);
+
+      let nextStake = stakeRef.current;
+      if (isNewSelection) {
+        hasUserEditedStakeRef.current = false;
+        nextStake = getInitialStakeValue(betSettings);
+        setStake(nextStake);
+        stakeRef.current = nextStake;
+      }
+      updateCalculations(nextStake, selection.price);
     }
-  }, [selection?.price, selection?.runner, selection?.marketType, type]);
+  }, [selection?.price, selection?.runner, selection?.marketType, selection?.matchId, type]);
 
   const handleStakeChange = (val) => {
+    hasUserEditedStakeRef.current = true;
     setStake(val);
+    stakeRef.current = val;
     if (errorMessage) setErrorMessage(null);
     updateCalculations(val, odds);
   };
@@ -91,9 +189,11 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
   };
 
   const addStake = (val) => {
+    hasUserEditedStakeRef.current = true;
     const current = parseFloat(stake) || 0;
     const next = (current + val).toString();
     setStake(next);
+    stakeRef.current = next;
     if (errorMessage) setErrorMessage(null);
     updateCalculations(next, odds);
   };
@@ -306,7 +406,13 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
             </span>
           )}
         </div>
-        <button className="text-[11px] font-bold underline hover:text-gray-300">Edit Bet Sizes</button>
+        <button
+          type="button"
+          onClick={() => router.push("/dashboard/profile")}
+          className="text-[11px] font-bold underline hover:text-gray-300 cursor-pointer"
+        >
+          Edit Bet Sizes
+        </button>
       </div>
 
       {/* Main Form */}
@@ -380,9 +486,10 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
 
         {/* Quick Stakes */}
         <div className="grid grid-cols-4 gap-1.5 mb-2">
-          {[2000, 5000, 10000, 25000].map((val) => (
+          {getQuickStakeValues(betSettings).map((val, idx) => (
             <button
-              key={val}
+              key={`stake-${idx}-${val}`}
+              type="button"
               onClick={() => handleStakeChange(val.toString())}
               className="bg-gray-300 hover:bg-gray-400 py-2.5 text-[13px] font-bold text-[#1c3246] rounded-sm transition-colors cursor-pointer"
             >
@@ -393,9 +500,10 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
 
         {/* Increment Stakes */}
         <div className="grid grid-cols-4 gap-1.5 mb-4">
-          {[1000, 5000, 10000, 25000].map((val) => (
+          {getPlusStakeValues(betSettings).map((val, idx) => (
             <button
-              key={val}
+              key={`plus-${idx}-${val}`}
+              type="button"
               onClick={() => addStake(val)}
               className="bg-gray-200 hover:bg-gray-300 py-1.5 text-[11px] font-bold text-[#1c3246] rounded-sm transition-colors cursor-pointer"
             >
@@ -407,13 +515,22 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
         {/* Footer Actions */}
         <div className="flex gap-2">
           <button
+            type="button"
             onClick={onClose}
             className="flex-1 bg-[#f05b64] hover:bg-[#d44d55] text-white font-black py-2 rounded-sm text-[13px] shadow-sm uppercase cursor-pointer"
           >
             Close
           </button>
           <button
-            onClick={() => { setStake(""); setOdds(selection?.price || 0); setProfitText("- / -"); setErrorMessage(null); }}
+            type="button"
+            onClick={() => {
+              hasUserEditedStakeRef.current = true;
+              setStake("");
+              stakeRef.current = "";
+              setOdds(selection?.price || 0);
+              setProfitText("- / -");
+              setErrorMessage(null);
+            }}
             className="flex-1 bg-[#ffb80c] hover:bg-[#e6a60b] text-[#1c3246] font-black py-2 rounded-sm text-[13px] shadow-sm uppercase cursor-pointer"
           >
             Clear

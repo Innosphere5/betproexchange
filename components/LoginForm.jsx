@@ -5,6 +5,7 @@ import { User, Lock, AlertCircle } from 'lucide-react';
 import Image from 'next/image';
 import { getApiUrl } from "../lib/apiConfig";
 import { SESSION_TTL_MS } from "../lib/auth";
+import { normalizeBetSettings } from "../lib/betSettings";
 
 export default function LoginForm() {
   const [username, setUsername] = useState('');
@@ -43,8 +44,11 @@ export default function LoginForm() {
             expiresAt: expiresAtMs
           };
 
-          // Save to localStorage for client-side access
-          localStorage.setItem('user_session', JSON.stringify(sessionData));
+          // Save to localStorage for client-side access (include user bet stake settings)
+          localStorage.setItem('user_session', JSON.stringify({
+            ...sessionData,
+            settings: normalizeBetSettings(data.user.settings)
+          }));
 
           // Save to cookie so Next.js middleware can read it server-side
           // Strict 30-minute expiration matching JWT & session TTL

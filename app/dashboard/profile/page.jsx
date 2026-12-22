@@ -3,12 +3,14 @@
 import { useState, useEffect } from "react";
 import { Loader2, CheckCircle, AlertCircle } from "lucide-react";
 import { getApiUrl } from "@/lib/apiConfig";
+import {
+  DEFAULT_BET_SETTINGS,
+  normalizeBetSettings,
+  saveStoredBetSettings,
+} from "@/lib/betSettings";
 
 export default function ProfilePage() {
-  const [formData, setFormData] = useState({
-    stake1: 2000, stake2: 5000, stake3: 10000, stake4: 25000,
-    plus1: 1000, plus2: 5000, plus3: 10000, plus4: 25000,
-  });
+  const [formData, setFormData] = useState({ ...DEFAULT_BET_SETTINGS });
 
   const [passwordData, setPasswordData] = useState({ oldPassword: "", newPassword: "", confirmPassword: "" });
   const [isLoading, setIsLoading] = useState(false);
@@ -23,7 +25,10 @@ export default function ProfilePage() {
         });
         if (res.ok) {
           const data = await res.json();
-          if (data.settings) setFormData(data.settings);
+          if (data.settings) {
+            const normalized = saveStoredBetSettings(data.settings);
+            setFormData(normalized);
+          }
         }
       } catch (err) {
         console.error("Failed to fetch profile:", err);
@@ -33,13 +38,18 @@ export default function ProfilePage() {
   }, []);
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: Number(e.target.value) });
+    const rawVal = e.target.value;
+    setFormData({
+      ...formData,
+      [e.target.name]: rawVal === "" ? "" : Math.max(0, Number(rawVal) || 0),
+    });
   };
 
   const handleSaveSettings = async () => {
     setIsLoading(true);
     setStatus({ type: "", message: "" });
     try {
+      const normalized = normalizeBetSettings(formData);
       const session = JSON.parse(localStorage.getItem('user_session') || '{}');
       const res = await fetch(`${getApiUrl()}/api/auth/settings`, {
         method: 'POST',
@@ -47,9 +57,14 @@ export default function ProfilePage() {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${session.token}`
         },
-        body: JSON.stringify({ settings: formData })
+        body: JSON.stringify({ settings: normalized })
       });
-      if (res.ok) setStatus({ type: "success", message: "Settings saved successfully!" });
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        const saved = saveStoredBetSettings(data.settings || normalized);
+        setFormData(saved);
+        setStatus({ type: "success", message: "Settings saved successfully!" });
+      }
       else setStatus({ type: "error", message: "Failed to save settings." });
     } catch (err) {
       setStatus({ type: "error", message: "Error connecting to server." });
