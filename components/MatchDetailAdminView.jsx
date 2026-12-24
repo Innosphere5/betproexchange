@@ -1105,22 +1105,26 @@ export default function MatchDetailAdminView({
     }
   }, [matchData?.startTime, matchData?.lastUpdated]);
 
-  // Dynamic Runner Odds for Match Odds
+  // Dynamic Runner Odds for Match Odds (leave empty side blank at BPExch winning stage)
+  const formatMoPrice = (val) => {
+    const n = Number(val);
+    return Number.isFinite(n) && n > 0 ? (n >= 100 ? String(Math.round(n)) : n.toFixed(2)) : "";
+  };
   const runnerOddsA = useMemo(() => ({
-    back: matchData?.backOddsA ? Number(matchData.backOddsA).toFixed(2) : "1.98",
-    lay: matchData?.layOddsA ? Number(matchData.layOddsA).toFixed(2) : "2.02",
-    backVol: formatVol(matchData?.depthBackA, "100"),
-    layVol: formatVol(matchData?.depthLayA, "100")
+    back: formatMoPrice(matchData?.backOddsA),
+    lay: formatMoPrice(matchData?.layOddsA),
+    backVol: Number(matchData?.backOddsA) > 0 ? formatVol(matchData?.depthBackA, "100") : "",
+    layVol: Number(matchData?.layOddsA) > 0 ? formatVol(matchData?.depthLayA, "100") : ""
   }), [matchData]);
 
   const runnerOddsB = useMemo(() => ({
-    back: matchData?.backOddsB ? Number(matchData.backOddsB).toFixed(2) : "1.98",
-    lay: matchData?.layOddsB ? Number(matchData.layOddsB).toFixed(2) : "2.02",
-    backVol: formatVol(matchData?.depthBackB, "100"),
-    layVol: formatVol(matchData?.depthLayB, "100")
+    back: formatMoPrice(matchData?.backOddsB),
+    lay: formatMoPrice(matchData?.layOddsB),
+    backVol: Number(matchData?.backOddsB) > 0 ? formatVol(matchData?.depthBackB, "100") : "",
+    layVol: Number(matchData?.layOddsB) > 0 ? formatVol(matchData?.depthLayB, "100") : ""
   }), [matchData]);
 
-  // Bookmaker Odds (preserves 0.5-paisa 3-decimal rates under 1.20 and complementary underdog rates)
+  // Bookmaker Odds (preserves 0.5-paisa 3-decimal rates under 1.20 and empty sides at BPExch winning stage)
   const adminFallbackBm = deriveComplementaryBookmakerOdds({
     backOddsA: matchData?.backOddsA,
     layOddsA: matchData?.layOddsA,
@@ -1132,12 +1136,18 @@ export default function MatchDetailAdminView({
   });
   const formatBmPrice = (val) => {
     const n = Number(val);
-    return Number.isFinite(n) && n > 0 ? String(n) : "-";
+    return Number.isFinite(n) && n > 0 ? String(n) : "";
   };
-  const bmBackOddsA = formatBmPrice(matchData?.bookmakerBackA || adminFallbackBm.bmBackA);
-  const bmLayOddsA = formatBmPrice(matchData?.bookmakerLayA || adminFallbackBm.bmLayA);
-  const bmBackOddsB = formatBmPrice(matchData?.bookmakerBackB || adminFallbackBm.bmBackB);
-  const bmLayOddsB = formatBmPrice(matchData?.bookmakerLayB || adminFallbackBm.bmLayB);
+  const hasServerBm = Boolean(
+    (matchData?.bookmakerBackA != null && Number(matchData.bookmakerBackA) > 0) ||
+    (matchData?.bookmakerLayA != null && Number(matchData.bookmakerLayA) > 0) ||
+    (matchData?.bookmakerBackB != null && Number(matchData.bookmakerBackB) > 0) ||
+    (matchData?.bookmakerLayB != null && Number(matchData.bookmakerLayB) > 0)
+  );
+  const bmBackOddsA = formatBmPrice(hasServerBm ? matchData?.bookmakerBackA : adminFallbackBm.bmBackA);
+  const bmLayOddsA = formatBmPrice(hasServerBm ? matchData?.bookmakerLayA : adminFallbackBm.bmLayA);
+  const bmBackOddsB = formatBmPrice(hasServerBm ? matchData?.bookmakerBackB : adminFallbackBm.bmBackB);
+  const bmLayOddsB = formatBmPrice(hasServerBm ? matchData?.bookmakerLayB : adminFallbackBm.bmLayB);
   useEffect(() => {
     if (typeof matchData?.ballChaloo === "boolean") {
       setIsBallChaloo(matchData.ballChaloo);
@@ -1146,7 +1156,8 @@ export default function MatchDetailAdminView({
 
   const effectiveAdminBallChaloo = Boolean(isBallChaloo && (matchData?.status === "live" || matchData?.inplay === true) && !(matchData?.status === "completed" || Boolean(matchData?.winner)));
   const displayedAdminCallout = effectiveAdminBallChaloo ? BALL_CHALOO_CALLOUT : adminBallCallout;
-  const isBookmakerSuspended = matchData?.bookmakerMarketStatus === "SUSPENDED" || effectiveAdminBallChaloo || (!matchData?.bookmakerBackA && !matchData?.backOddsA);
+  const hasAnyAdminBm = Boolean(bmBackOddsA || bmLayOddsA || bmBackOddsB || bmLayOddsB);
+  const isBookmakerSuspended = matchData?.bookmakerMarketStatus === "SUSPENDED" || effectiveAdminBallChaloo || !hasAnyAdminBm;
 
   // Real cricket logic: if match is live, completed, or toss settled, Toss is closed
   const isUpcomingFutureMatch = matchData?.status === 'upcoming' && matchData?.startTime && new Date(matchData.startTime) > new Date() && !matchData?.tossWinner;
@@ -1703,13 +1714,13 @@ export default function MatchDetailAdminView({
                     </div>
                   ) : (
                     <div className="flex w-32 shrink-0">
-                      <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#bbd9f9] border-r border-white/40">
-                        <span className="text-[15px] font-black leading-none text-[#1c3246]">{bmBackOddsA}</span>
-                        <span className="text-[9px] font-bold mt-1 text-gray-500">100</span>
+                      <div className={`flex-1 flex flex-col items-center justify-center py-2 border-r border-white/40 ${bmBackOddsA ? 'bg-[#bbd9f9]' : 'bg-[#bbd9f9]/40'}`}>
+                        {bmBackOddsA && <span className="text-[15px] font-black leading-none text-[#1c3246]">{bmBackOddsA}</span>}
+                        {bmBackOddsA && <span className="text-[9px] font-bold mt-1 text-gray-500">100</span>}
                       </div>
-                      <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#f8c9d4]">
-                        <span className="text-[15px] font-black leading-none text-[#1c3246]">{bmLayOddsA}</span>
-                        <span className="text-[9px] font-bold mt-1 text-gray-500">100</span>
+                      <div className={`flex-1 flex flex-col items-center justify-center py-2 ${bmLayOddsA ? 'bg-[#f8c9d4]' : 'bg-[#f8c9d4]/40'}`}>
+                        {bmLayOddsA && <span className="text-[15px] font-black leading-none text-[#1c3246]">{bmLayOddsA}</span>}
+                        {bmLayOddsA && <span className="text-[9px] font-bold mt-1 text-gray-500">100</span>}
                       </div>
                     </div>
                   )}
@@ -1732,13 +1743,13 @@ export default function MatchDetailAdminView({
                     </div>
                   ) : (
                     <div className="flex w-32 shrink-0">
-                      <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#bbd9f9] border-r border-white/40">
-                        <span className="text-[15px] font-black leading-none text-[#1c3246]">{bmBackOddsB}</span>
-                        <span className="text-[9px] font-bold mt-1 text-gray-500">100</span>
+                      <div className={`flex-1 flex flex-col items-center justify-center py-2 border-r border-white/40 ${bmBackOddsB ? 'bg-[#bbd9f9]' : 'bg-[#bbd9f9]/40'}`}>
+                        {bmBackOddsB && <span className="text-[15px] font-black leading-none text-[#1c3246]">{bmBackOddsB}</span>}
+                        {bmBackOddsB && <span className="text-[9px] font-bold mt-1 text-gray-500">100</span>}
                       </div>
-                      <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#f8c9d4]">
-                        <span className="text-[15px] font-black leading-none text-[#1c3246]">{bmLayOddsB}</span>
-                        <span className="text-[9px] font-bold mt-1 text-gray-500">100</span>
+                      <div className={`flex-1 flex flex-col items-center justify-center py-2 ${bmLayOddsB ? 'bg-[#f8c9d4]' : 'bg-[#f8c9d4]/40'}`}>
+                        {bmLayOddsB && <span className="text-[15px] font-black leading-none text-[#1c3246]">{bmLayOddsB}</span>}
+                        {bmLayOddsB && <span className="text-[9px] font-bold mt-1 text-gray-500">100</span>}
                       </div>
                     </div>
                   )}

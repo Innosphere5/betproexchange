@@ -1333,10 +1333,12 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
   const betfairFancyMarkets = Array.isArray(actualMatch.betfairFancyMarkets) ? actualMatch.betfairFancyMarkets : [];
 
   const buildRunnerDepth = (depthArr, fallbackPrice, fallbackVol) => {
-    if (showOdds && Array.isArray(depthArr) && depthArr.length > 0) {
-      return depthArr.slice(0, 3);
+    if (showOdds && Array.isArray(depthArr)) {
+      if (depthArr.length > 0) return depthArr.slice(0, 3);
+      // Explicit empty ladder array means that side is intentionally unoffered (BPExch winning stage)
+      return [];
     }
-    if (showOdds && fallbackPrice && fallbackPrice !== '-') {
+    if (showOdds && fallbackPrice && fallbackPrice !== '-' && Number(fallbackPrice) > 0) {
       return [{ price: fallbackPrice, volume: fallbackVol || "0" }];
     }
     return [];
@@ -1418,12 +1420,18 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     layOddsDraw: actualMatch.layOddsDraw,
     isTestMatch,
   }) : {};
-  const bmBackOddsA = actualMatch.bookmakerBackA || fallbackBm.bmBackA || null;
-  const bmLayOddsA = actualMatch.bookmakerLayA || fallbackBm.bmLayA || null;
-  const bmBackOddsB = actualMatch.bookmakerBackB || fallbackBm.bmBackB || null;
-  const bmLayOddsB = actualMatch.bookmakerLayB || fallbackBm.bmLayB || null;
-  const bmBackOddsDraw = actualMatch.bookmakerBackDraw || fallbackBm.bmBackDraw || null;
-  const bmLayOddsDraw = actualMatch.bookmakerLayDraw || fallbackBm.bmLayDraw || null;
+  const hasServerBm = showOdds && (
+    (actualMatch.bookmakerBackA != null && Number(actualMatch.bookmakerBackA) > 0) ||
+    (actualMatch.bookmakerLayA != null && Number(actualMatch.bookmakerLayA) > 0) ||
+    (actualMatch.bookmakerBackB != null && Number(actualMatch.bookmakerBackB) > 0) ||
+    (actualMatch.bookmakerLayB != null && Number(actualMatch.bookmakerLayB) > 0)
+  );
+  const bmBackOddsA = showOdds ? (hasServerBm ? (Number(actualMatch.bookmakerBackA) > 0 ? actualMatch.bookmakerBackA : null) : (fallbackBm.bmBackA || null)) : null;
+  const bmLayOddsA = showOdds ? (hasServerBm ? (Number(actualMatch.bookmakerLayA) > 0 ? actualMatch.bookmakerLayA : null) : (fallbackBm.bmLayA || null)) : null;
+  const bmBackOddsB = showOdds ? (hasServerBm ? (Number(actualMatch.bookmakerBackB) > 0 ? actualMatch.bookmakerBackB : null) : (fallbackBm.bmBackB || null)) : null;
+  const bmLayOddsB = showOdds ? (hasServerBm ? (Number(actualMatch.bookmakerLayB) > 0 ? actualMatch.bookmakerLayB : null) : (fallbackBm.bmLayB || null)) : null;
+  const bmBackOddsDraw = showOdds ? (hasServerBm ? (Number(actualMatch.bookmakerBackDraw) > 0 ? actualMatch.bookmakerBackDraw : null) : (fallbackBm.bmBackDraw || null)) : null;
+  const bmLayOddsDraw = showOdds ? (hasServerBm ? (Number(actualMatch.bookmakerLayDraw) > 0 ? actualMatch.bookmakerLayDraw : null) : (fallbackBm.bmLayDraw || null)) : null;
 
   const statusLower = String(actualMatch.score?.statusText || actualMatch.statusText || '').toLowerCase();
   const isStumps = Boolean(
@@ -1441,7 +1449,8 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
   const effectiveBallChaloo = Boolean(isBallChaloo && isLive && !isCompleted);
   const displayedCallout = effectiveBallChaloo ? BALL_CHALOO_CALLOUT : activeBallCallout;
 
-  const isBookmakerSuspended = actualMatch.bookmakerMarketStatus === 'SUSPENDED' || effectiveBallChaloo || isStumps || (!bmBackOddsA && !bmBackOddsB);
+  const hasAnyBmQuote = Boolean(bmBackOddsA || bmLayOddsA || bmBackOddsB || bmLayOddsB);
+  const isBookmakerSuspended = actualMatch.bookmakerMarketStatus === 'SUSPENDED' || effectiveBallChaloo || isStumps || !hasAnyBmQuote;
 
   const bookmakerRunners = [
     {
@@ -1688,7 +1697,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
             {/* Runners List with Feature 1: Profit/Loss in Green/Red under each Team */}
             <div className="relative flex flex-col">
-              {actualMatch.marketStatus === 'SUSPENDED' && !runners.some(r => r.back !== '-' && Number(r.back) > 0) && !isCompleted && (
+              {actualMatch.marketStatus === 'SUSPENDED' && !runners.some(r => (r.back !== '-' && Number(r.back) > 0) || (r.lay !== '-' && Number(r.lay) > 0)) && !isCompleted && (
                 <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] z-10 flex items-center justify-center">
                   <div className="bg-[#1c3246] text-white px-6 py-2 rounded-full font-black text-xs tracking-widest shadow-2xl animate-pulse">
                     MARKET SUSPENDED
@@ -1860,22 +1869,28 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                       <div className="flex shrink-0">
                         <div className="hidden sm:block w-14 border-r border-white/40 bg-[#bbd9f9]/25"></div>
                         <div className="hidden sm:block w-14 border-r border-white/40 bg-[#bbd9f9]/25"></div>
-                        <button
-                          disabled={runner.back === '-'}
-                          onClick={() => onSelectOutcome(runner.name, runner.back, 'back', actualMatch.status === 'live', 'bookmaker')}
-                          className={`w-16 sm:w-14 flex flex-col items-center justify-center py-2 active:scale-95 transition-all border-r border-white/40 disabled:opacity-50 disabled:pointer-events-none relative overflow-hidden cursor-pointer ${runner.flash?.back ? 'bg-[#5d99d6]' : 'bg-[#bbd9f9] sm:bg-[#72bbef] hover:bg-[#5caae4]'}`}
-                        >
-                          <span className={`text-[14px] sm:text-[15px] font-black leading-none z-10 transition-colors ${runner.flash?.back ? 'text-white' : 'text-[#1c3246]'}`}>{runner.back}</span>
-                          <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${runner.flash?.back ? 'text-white/80' : 'text-gray-600'}`}>{runner.backVol}</span>
-                        </button>
-                        <button
-                          disabled={runner.lay === '-'}
-                          onClick={() => onSelectOutcome(runner.name, runner.lay, 'lay', actualMatch.status === 'live', 'bookmaker')}
-                          className={`w-16 sm:w-14 flex flex-col items-center justify-center py-2 active:scale-95 transition-all sm:border-r sm:border-white/40 disabled:opacity-50 disabled:pointer-events-none relative overflow-hidden cursor-pointer ${runner.flash?.lay ? 'bg-[#d65d7a]' : 'bg-[#f8c9d4] sm:bg-[#f8a9b8] hover:bg-[#f495a8]'}`}
-                        >
-                          <span className={`text-[14px] sm:text-[15px] font-black leading-none z-10 transition-colors ${runner.flash?.lay ? 'text-white' : 'text-[#1c3246]'}`}>{runner.lay}</span>
-                          <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${runner.flash?.lay ? 'text-white/80' : 'text-gray-600'}`}>{runner.layVol}</span>
-                        </button>
+                        {runner.back === '-' ? (
+                          <div className="w-16 sm:w-14 border-r border-white/40 bg-[#bbd9f9]/40"></div>
+                        ) : (
+                          <button
+                            onClick={() => onSelectOutcome(runner.name, runner.back, 'back', actualMatch.status === 'live', 'bookmaker')}
+                            className={`w-16 sm:w-14 flex flex-col items-center justify-center py-2 active:scale-95 transition-all border-r border-white/40 relative overflow-hidden cursor-pointer ${runner.flash?.back ? 'bg-[#5d99d6]' : 'bg-[#bbd9f9] sm:bg-[#72bbef] hover:bg-[#5caae4]'}`}
+                          >
+                            <span className={`text-[14px] sm:text-[15px] font-black leading-none z-10 transition-colors ${runner.flash?.back ? 'text-white' : 'text-[#1c3246]'}`}>{runner.back}</span>
+                            <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${runner.flash?.back ? 'text-white/80' : 'text-gray-600'}`}>{runner.backVol}</span>
+                          </button>
+                        )}
+                        {runner.lay === '-' ? (
+                          <div className="w-16 sm:w-14 sm:border-r sm:border-white/40 bg-[#f8c9d4]/40"></div>
+                        ) : (
+                          <button
+                            onClick={() => onSelectOutcome(runner.name, runner.lay, 'lay', actualMatch.status === 'live', 'bookmaker')}
+                            className={`w-16 sm:w-14 flex flex-col items-center justify-center py-2 active:scale-95 transition-all sm:border-r sm:border-white/40 relative overflow-hidden cursor-pointer ${runner.flash?.lay ? 'bg-[#d65d7a]' : 'bg-[#f8c9d4] sm:bg-[#f8a9b8] hover:bg-[#f495a8]'}`}
+                          >
+                            <span className={`text-[14px] sm:text-[15px] font-black leading-none z-10 transition-colors ${runner.flash?.lay ? 'text-white' : 'text-[#1c3246]'}`}>{runner.lay}</span>
+                            <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${runner.flash?.lay ? 'text-white/80' : 'text-gray-600'}`}>{runner.layVol}</span>
+                          </button>
+                        )}
                         <div className="hidden sm:block w-14 border-r border-white/40 bg-[#f8c9d4]/25"></div>
                         <div className="hidden sm:block w-14 bg-[#f8c9d4]/25"></div>
                       </div>
