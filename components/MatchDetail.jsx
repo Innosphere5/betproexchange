@@ -15,6 +15,11 @@ import {
   attachAutoAudioUnlockListeners,
   speakBallCallout,
 } from "../lib/ballCallout";
+import {
+  createWakeLockController,
+  readStoredKeepDisplayOn,
+  writeStoredKeepDisplayOn,
+} from "../lib/wakeLock";
 import BroadcastScorecard from "./BroadcastScorecard";
 
 export default function MatchDetail({ matchId, onSelectOutcome }) {
@@ -27,6 +32,42 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
   const [bottomTab, setBottomTab] = useState("scorecard"); // "tv" or "scorecard"
   const [remainingTime, setRemainingTime] = useState("");
   const [keepDisplayOn, setKeepDisplayOn] = useState(false);
+  const [wakeLockStatus, setWakeLockStatus] = useState("idle"); // idle | active | pending | unavailable
+  const wakeLockRef = useRef(null);
+
+  // Initialize Screen Wake Lock controller once and restore saved preference
+  useEffect(() => {
+    const controller = createWakeLockController({
+      onStateChange: ({ status }) => {
+        setWakeLockStatus(status);
+      },
+    });
+    wakeLockRef.current = controller;
+
+    if (readStoredKeepDisplayOn()) {
+      setKeepDisplayOn(true);
+      void controller.enable();
+    }
+
+    return () => {
+      void controller.destroy();
+      wakeLockRef.current = null;
+    };
+  }, []);
+
+  const handleToggleKeepDisplayOn = (checked) => {
+    const next = Boolean(checked);
+    setKeepDisplayOn(next);
+    writeStoredKeepDisplayOn(next);
+    const controller = wakeLockRef.current;
+    if (!controller) return;
+    // Call enable/disable synchronously inside user gesture for mobile WebView/Safari permission
+    if (next) {
+      void controller.enable();
+    } else {
+      void controller.disable();
+    }
+  };
 
   // Score staleness tracker — seconds since last score update (displayed in live strip)
   const [scoreAgeSec, setScoreAgeSec] = useState(0);
@@ -1514,14 +1555,30 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
             <div className="text-[12px] font-bold text-white tracking-wide">
               Remaining : <span className="font-mono">{remainingTime || "00:00:00"}</span>
             </div>
-            <label className="flex items-center gap-2 text-[11px] text-gray-300 font-bold cursor-pointer select-none mt-0.5">
+            <label className="flex items-center gap-2 text-[11px] text-gray-300 font-bold cursor-pointer select-none mt-0.5 flex-wrap">
               <input
                 type="checkbox"
                 checked={keepDisplayOn}
-                onChange={(e) => setKeepDisplayOn(e.target.checked)}
-                className="w-3.5 h-3.5 accent-[#00c766] rounded-sm"
+                onChange={(e) => handleToggleKeepDisplayOn(e.target.checked)}
+                className="w-3.5 h-3.5 accent-[#00c766] rounded-sm shrink-0"
               />
               <span>Keep Display On</span>
+              {keepDisplayOn && wakeLockStatus === "active" && (
+                <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-[#00e676]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#00e676] animate-pulse" />
+                  Active
+                </span>
+              )}
+              {keepDisplayOn && wakeLockStatus === "pending" && (
+                <span className="text-[9px] font-bold text-amber-300">
+                  (Tap screen to activate)
+                </span>
+              )}
+              {keepDisplayOn && wakeLockStatus === "unavailable" && (
+                <span className="text-[9px] font-bold text-amber-300">
+                  (Unsupported in this browser)
+                </span>
+              )}
             </label>
           </div>
 
