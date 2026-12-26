@@ -10,6 +10,7 @@ import Header from "./Header";
 import NotificationPopup from "./NotificationPopup";
 import BetSlip from "./BetSlip";
 import { isWithinTodayTomorrowOrLive } from "../lib/matchFormat";
+import { isScoreOlder } from "../lib/scoreSync";
 
 // Create a context for dashboard state
 export const DashboardContext = createContext();
@@ -372,50 +373,56 @@ export default function DashboardLayout({ children }) {
           applyCompletedMatch(data);
           return;
         }
-        setCricketMatches(prev => filterActiveMatches(prev.map(m => {
+        setCricketMatches(prev => {
+          let didChange = false;
+          const next = prev.map(m => {
             const mId = String(m.matchId || '').trim();
             const dId = String(data.matchId || '').trim();
             const matches = mId === dId || mId.replace(/^id/, '') === dId.replace(/^id/, '');
 
-            if (matches) {
-                const nextScore = {
-                    ...m.score,
-                    teamA_runs: data.teamA_runs ?? m.score?.teamA_runs,
-                    teamB_runs: data.teamB_runs ?? m.score?.teamB_runs,
-                    teamA_wickets: data.teamA_wickets ?? m.score?.teamA_wickets,
-                    teamB_wickets: data.teamB_wickets ?? m.score?.teamB_wickets,
-                    overs: data.overs ?? m.score?.overs,
-                    wickets: data.wickets ?? m.score?.wickets,
-                    target: data.target ?? m.score?.target,
-                    runRate: data.runRate ?? m.score?.runRate,
-                    reqRunRate: data.reqRunRate ?? m.score?.reqRunRate,
-                    thisOver: data.thisOver ?? m.score?.thisOver,
-                    prevOver: data.prevOver ?? m.score?.prevOver,
-                    inningsStats: data.inningsStats ?? m.score?.inningsStats,
-                    remRuns: data.remRuns ?? m.score?.remRuns,
-                    remBalls: data.remBalls ?? m.score?.remBalls,
-                    battingTeam: data.battingTeam ?? m.score?.battingTeam,
-                    battingTeamName: data.battingTeamName ?? m.score?.battingTeamName,
-                    bowlingTeamName: data.bowlingTeamName ?? m.score?.bowlingTeamName,
-                    statusText: data.statusText ?? m.score?.statusText,
-                    batsmen: data.batsmen ?? m.score?.batsmen,
-                    bowler: data.bowler ?? m.score?.bowler,
-                    lastBall: data.lastBall ?? m.score?.lastBall,
-                    periods: data.periods ?? m.score?.periods,
-                    lastUpdated: new Date()
-                };
+            if (!matches) return m;
+            if (m.score && isScoreOlder(data, m.score)) return m;
 
-                return {
-                    ...m,
-                    status: data.status || m.status,
-                    winner: data.winner ?? m.winner,
-                    tossWinner: data.tossWinner ?? m.tossWinner,
-                    tossDecision: data.tossDecision ?? m.tossDecision,
-                    score: nextScore
-                };
-            }
-            return m;
-        })));
+            didChange = true;
+            const nextScore = {
+                ...m.score,
+                teamA_runs: data.teamA_runs ?? m.score?.teamA_runs,
+                teamB_runs: data.teamB_runs ?? m.score?.teamB_runs,
+                teamA_wickets: data.teamA_wickets ?? m.score?.teamA_wickets,
+                teamB_wickets: data.teamB_wickets ?? m.score?.teamB_wickets,
+                overs: data.overs ?? m.score?.overs,
+                wickets: data.wickets ?? m.score?.wickets,
+                target: data.target ?? m.score?.target,
+                runRate: data.runRate ?? m.score?.runRate,
+                reqRunRate: data.reqRunRate ?? m.score?.reqRunRate,
+                thisOver: data.thisOver ?? m.score?.thisOver,
+                prevOver: data.prevOver ?? m.score?.prevOver,
+                inningsStats: data.inningsStats ?? m.score?.inningsStats,
+                innings: data.innings ?? m.score?.innings,
+                remRuns: data.remRuns ?? m.score?.remRuns,
+                remBalls: data.remBalls ?? m.score?.remBalls,
+                battingTeam: data.battingTeam ?? m.score?.battingTeam,
+                battingTeamName: data.battingTeamName ?? m.score?.battingTeamName,
+                bowlingTeamName: data.bowlingTeamName ?? m.score?.bowlingTeamName,
+                statusText: data.statusText ?? m.score?.statusText,
+                batsmen: data.batsmen ?? m.score?.batsmen,
+                bowler: data.bowler ?? m.score?.bowler,
+                lastBall: data.lastBall ?? m.score?.lastBall,
+                periods: data.periods ?? m.score?.periods,
+                lastUpdated: new Date()
+            };
+
+            return {
+                ...m,
+                status: data.status || m.status,
+                winner: data.winner ?? m.winner,
+                tossWinner: data.tossWinner ?? m.tossWinner,
+                tossDecision: data.tossDecision ?? m.tossDecision,
+                score: nextScore
+            };
+          });
+          return didChange ? filterActiveMatches(next) : prev;
+        });
     });
 
     socket.on('market_odds_update', (data) => {

@@ -4,6 +4,7 @@ import { useDashboard } from "./DashboardLayout";
 import { getApiUrl } from "../lib/apiConfig";
 import { formatTossBannerText } from "../lib/tossFormat";
 import { isTestMatchFormat, getDefaultTiedMatchMarket, deriveComplementaryBookmakerOdds } from "../lib/matchFormat";
+import { isScoreOlder } from "../lib/scoreSync";
 import {
   CALLOUT_TONE_CLASSES,
   BALL_CHALOO_CALLOUT,
@@ -505,6 +506,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
               (prevUpdatedMs > 0 && restUpdatedMs > 0 && restUpdatedMs < prevUpdatedMs)
             );
             const socketScoreNewer = prev && lastSocketScoreAtRef.current > requestStartedAt;
+            const keepPrevScore = prev?.score && (socketScoreNewer || isScoreOlder(data.score, prev.score));
             return {
               ...(prev || {}),
               ...data,
@@ -528,7 +530,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
               bookmakerMarketStatus: socketOddsNewer ? (prev?.bookmakerMarketStatus ?? data.bookmakerMarketStatus) : (data.bookmakerMarketStatus ?? prev?.bookmakerMarketStatus),
               ballChaloo: socketOddsNewer ? (prev?.ballChaloo ?? data.ballChaloo) : (data.ballChaloo ?? prev?.ballChaloo),
               lastUpdated: socketOddsNewer ? (prev?.lastUpdated || data.lastUpdated) : (data.lastUpdated || prev?.lastUpdated),
-              score: socketScoreNewer
+              score: keepPrevScore
                 ? { ...(data.score || {}), ...(prev?.score || {}) }
                 : { ...(prev?.score || {}), ...(data.score || {}) },
             };
@@ -643,49 +645,54 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
     const handleLiveScore = (data) => {
       if (isSameMatch(data.matchId, matchId)) {
-        lastSocketScoreAtRef.current = Date.now();
         const isDone = data.status === 'completed' || data.status === 'resulted' || Boolean(data.winner);
         const explicitlyReopened = data.status === 'live' && !data.winner;
-        setFetchedMatch(prev => ({
-          ...(prev || {}),
-          status: data.status || prev?.status || 'live',
-          winner: explicitlyReopened ? null : (data.winner ?? prev?.winner),
-          isCompleted: explicitlyReopened ? false : (isDone || Boolean(prev?.isCompleted)),
-          marketStatus: explicitlyReopened && prev?.marketStatus === 'CLOSED' ? 'OPEN' : prev?.marketStatus,
-          bookmakerMarketStatus: explicitlyReopened && prev?.bookmakerMarketStatus === 'CLOSED' ? 'OPEN' : prev?.bookmakerMarketStatus,
-          tossWinner: data.tossWinner ?? prev?.tossWinner,
-          tossDecision: data.tossDecision ?? prev?.tossDecision,
-          score: {
-            ...(prev?.score || {}),
-            teamA_runs: data.teamA_runs ?? prev?.score?.teamA_runs,
-            teamB_runs: data.teamB_runs ?? prev?.score?.teamB_runs,
-            teamA_wickets: data.teamA_wickets ?? prev?.score?.teamA_wickets,
-            teamB_wickets: data.teamB_wickets ?? prev?.score?.teamB_wickets,
-            overs: data.overs ?? prev?.score?.overs,
-            wickets: data.wickets ?? prev?.score?.wickets,
-            target: data.target ?? prev?.score?.target,
-            runRate: data.runRate ?? prev?.score?.runRate,
-            reqRunRate: data.reqRunRate ?? prev?.score?.reqRunRate,
-            thisOver: data.thisOver ?? prev?.score?.thisOver,
-            prevOver: data.prevOver ?? prev?.score?.prevOver,
-            inningsStats: data.inningsStats ?? prev?.score?.inningsStats,
-            innings: data.innings ?? prev?.score?.innings,
-            remRuns: data.remRuns ?? prev?.score?.remRuns,
-            remBalls: data.remBalls ?? prev?.score?.remBalls,
-            battingTeam: data.battingTeam ?? prev?.score?.battingTeam,
-            battingTeamName: data.battingTeamName ?? prev?.score?.battingTeamName,
-            bowlingTeamName: data.bowlingTeamName ?? prev?.score?.bowlingTeamName,
-            statusText: data.statusText ?? prev?.score?.statusText,
-            batsmen: data.batsmen ?? prev?.score?.batsmen,
-            bowler: data.bowler ?? prev?.score?.bowler,
-            lastBall: data.lastBall ?? prev?.score?.lastBall,
-            lastBallEvent: data.lastBallEvent ?? prev?.score?.lastBallEvent,
-            lastBallSpeakText: data.lastBallSpeakText ?? prev?.score?.lastBallSpeakText,
-            lastBallAudioClip: data.lastBallAudioClip ?? prev?.score?.lastBallAudioClip,
-            periods: data.periods ?? prev?.score?.periods,
-            lastUpdated: new Date()
+        setFetchedMatch(prev => {
+          if (!isDone && !explicitlyReopened && prev?.score && isScoreOlder(data, prev.score)) {
+            return prev;
           }
-        }));
+          lastSocketScoreAtRef.current = Date.now();
+          return {
+            ...(prev || {}),
+            status: data.status || prev?.status || 'live',
+            winner: explicitlyReopened ? null : (data.winner ?? prev?.winner),
+            isCompleted: explicitlyReopened ? false : (isDone || Boolean(prev?.isCompleted)),
+            marketStatus: explicitlyReopened && prev?.marketStatus === 'CLOSED' ? 'OPEN' : prev?.marketStatus,
+            bookmakerMarketStatus: explicitlyReopened && prev?.bookmakerMarketStatus === 'CLOSED' ? 'OPEN' : prev?.bookmakerMarketStatus,
+            tossWinner: data.tossWinner ?? prev?.tossWinner,
+            tossDecision: data.tossDecision ?? prev?.tossDecision,
+            score: {
+              ...(prev?.score || {}),
+              teamA_runs: data.teamA_runs ?? prev?.score?.teamA_runs,
+              teamB_runs: data.teamB_runs ?? prev?.score?.teamB_runs,
+              teamA_wickets: data.teamA_wickets ?? prev?.score?.teamA_wickets,
+              teamB_wickets: data.teamB_wickets ?? prev?.score?.teamB_wickets,
+              overs: data.overs ?? prev?.score?.overs,
+              wickets: data.wickets ?? prev?.score?.wickets,
+              target: data.target ?? prev?.score?.target,
+              runRate: data.runRate ?? prev?.score?.runRate,
+              reqRunRate: data.reqRunRate ?? prev?.score?.reqRunRate,
+              thisOver: data.thisOver ?? prev?.score?.thisOver,
+              prevOver: data.prevOver ?? prev?.score?.prevOver,
+              inningsStats: data.inningsStats ?? prev?.score?.inningsStats,
+              innings: data.innings ?? prev?.score?.innings,
+              remRuns: data.remRuns ?? prev?.score?.remRuns,
+              remBalls: data.remBalls ?? prev?.score?.remBalls,
+              battingTeam: data.battingTeam ?? prev?.score?.battingTeam,
+              battingTeamName: data.battingTeamName ?? prev?.score?.battingTeamName,
+              bowlingTeamName: data.bowlingTeamName ?? prev?.score?.bowlingTeamName,
+              statusText: data.statusText ?? prev?.score?.statusText,
+              batsmen: data.batsmen ?? prev?.score?.batsmen,
+              bowler: data.bowler ?? prev?.score?.bowler,
+              lastBall: data.lastBall ?? prev?.score?.lastBall,
+              lastBallEvent: data.lastBallEvent ?? prev?.score?.lastBallEvent,
+              lastBallSpeakText: data.lastBallSpeakText ?? prev?.score?.lastBallSpeakText,
+              lastBallAudioClip: data.lastBallAudioClip ?? prev?.score?.lastBallAudioClip,
+              periods: data.periods ?? prev?.score?.periods,
+              lastUpdated: new Date()
+            }
+          };
+        });
       }
     };
 
