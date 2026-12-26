@@ -267,7 +267,7 @@ export default function DashboardLayout({ children }) {
     let socket;
     if (!isVercelBackend) {
       socket = io(apiUrl, {
-        transports: ['polling', 'websocket'],
+        transports: ['websocket', 'polling'],
         reconnection: true,              // auto-reconnect on drop
         reconnectionAttempts: 10,
         reconnectionDelay: 1000,         // start retrying after 1 s
