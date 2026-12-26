@@ -482,6 +482,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
   const [fetchedMatch, setFetchedMatch] = useState(null);
   const lastSocketOddsAtRef = useRef(0);
   const lastSocketOddsServerTsRef = useRef(0);
+  const lastSocketOddsSeqRef = useRef(0);
   const lastSocketScoreAtRef = useRef(0);
 
   useEffect(() => {
@@ -776,6 +777,13 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     const handleMarketOddsUpdate = (data) => {
       const incomingId = data.matchId ?? data.matchIdNum;
       if (isSameMatch(incomingId, matchId)) {
+        const incomingSeq = Number(data.syncSeq);
+        if (Number.isFinite(incomingSeq) && incomingSeq > 0) {
+          if (incomingSeq < lastSocketOddsSeqRef.current) {
+            return;
+          }
+          lastSocketOddsSeqRef.current = incomingSeq;
+        }
         const serverTs = data.updatedAt ? new Date(data.updatedAt).getTime() : 0;
         if (serverTs > 0 && lastSocketOddsServerTsRef.current > 0 && serverTs < lastSocketOddsServerTsRef.current) {
           return;
