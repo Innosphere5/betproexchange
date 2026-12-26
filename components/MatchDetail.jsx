@@ -1380,6 +1380,12 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     }
   };
 
+  useEffect(() => {
+    if (typeof actualMatch?.ballChaloo === 'boolean') {
+      setIsBallChaloo(actualMatch.ballChaloo);
+    }
+  }, [actualMatch?.ballChaloo]);
+
   if (!actualMatch) return <div className="p-10 text-center text-gray-500 font-bold uppercase tracking-widest text-xs">Loading Match Data...</div>;
 
   const matchName = `${actualMatch.teamA} v ${actualMatch.teamB}`;
@@ -1495,12 +1501,6 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     statusLower.includes('lunch') ||
     statusLower.includes('tea')
   );
-
-  useEffect(() => {
-    if (typeof actualMatch?.ballChaloo === 'boolean') {
-      setIsBallChaloo(actualMatch.ballChaloo);
-    }
-  }, [actualMatch?.ballChaloo]);
 
   const effectiveBallChaloo = Boolean(isBallChaloo && isLive && !isCompleted);
   const displayedCallout = effectiveBallChaloo ? BALL_CHALOO_CALLOUT : activeBallCallout;
