@@ -1528,6 +1528,14 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
   const effectiveBallChaloo = Boolean(isBallChaloo && isLive && !isCompleted);
   const displayedCallout = effectiveBallChaloo ? BALL_CHALOO_CALLOUT : activeBallCallout;
 
+  const isBookmakerSuspended = Boolean(
+    serverExplicitlySuspendedBm ||
+    effectiveBallChaloo ||
+    isStumps ||
+    bmGuardFailed ||
+    (fallbackBm.bmStatus === 'SUSPENDED' && !hasServerBm)
+  );
+
   const isMoValidPair = (b, l) => {
     const nb = Number(b);
     const nl = Number(l);
