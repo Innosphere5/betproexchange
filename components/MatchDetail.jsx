@@ -82,7 +82,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
         setBallVoiceEnabled(false);
         ballVoiceEnabledRef.current = false;
       }
-    } catch {}
+    } catch { }
   }, []);
   useEffect(() => {
     ballVoiceEnabledRef.current = ballVoiceEnabled;
@@ -521,12 +521,12 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
               depthBackB: socketOddsNewer ? (prev?.depthBackB ?? data.depthBackB) : (data.depthBackB ?? prev?.depthBackB),
               depthLayB: socketOddsNewer ? (prev?.depthLayB ?? data.depthLayB) : (data.depthLayB ?? prev?.depthLayB),
               matchOddsDepth: socketOddsNewer ? (prev?.matchOddsDepth ?? data.matchOddsDepth) : (data.matchOddsDepth ?? prev?.matchOddsDepth),
-              bookmakerBackA: socketOddsNewer ? (prev?.bookmakerBackA ?? data.bookmakerBackA) : (data.bookmakerBackA ?? prev?.bookmakerBackA),
-              bookmakerLayA: socketOddsNewer ? (prev?.bookmakerLayA ?? data.bookmakerLayA) : (data.bookmakerLayA ?? prev?.bookmakerLayA),
-              bookmakerBackB: socketOddsNewer ? (prev?.bookmakerBackB ?? data.bookmakerBackB) : (data.bookmakerBackB ?? prev?.bookmakerBackB),
-              bookmakerLayB: socketOddsNewer ? (prev?.bookmakerLayB ?? data.bookmakerLayB) : (data.bookmakerLayB ?? prev?.bookmakerLayB),
-              bookmakerBackDraw: socketOddsNewer ? (prev?.bookmakerBackDraw ?? data.bookmakerBackDraw) : (data.bookmakerBackDraw ?? prev?.bookmakerBackDraw),
-              bookmakerLayDraw: socketOddsNewer ? (prev?.bookmakerLayDraw ?? data.bookmakerLayDraw) : (data.bookmakerLayDraw ?? prev?.bookmakerLayDraw),
+              bookmakerBackA: socketOddsNewer ? prev?.bookmakerBackA : (data.bookmakerBackA ?? null),
+              bookmakerLayA: socketOddsNewer ? prev?.bookmakerLayA : (data.bookmakerLayA ?? null),
+              bookmakerBackB: socketOddsNewer ? prev?.bookmakerBackB : (data.bookmakerBackB ?? null),
+              bookmakerLayB: socketOddsNewer ? prev?.bookmakerLayB : (data.bookmakerLayB ?? null),
+              bookmakerBackDraw: socketOddsNewer ? prev?.bookmakerBackDraw : (data.bookmakerBackDraw ?? null),
+              bookmakerLayDraw: socketOddsNewer ? prev?.bookmakerLayDraw : (data.bookmakerLayDraw ?? null),
               bookmakerMarketStatus: socketOddsNewer ? (prev?.bookmakerMarketStatus ?? data.bookmakerMarketStatus) : (data.bookmakerMarketStatus ?? prev?.bookmakerMarketStatus),
               ballChaloo: socketOddsNewer ? (prev?.ballChaloo ?? data.ballChaloo) : (data.ballChaloo ?? prev?.ballChaloo),
               lastUpdated: socketOddsNewer ? (prev?.lastUpdated || data.lastUpdated) : (data.lastUpdated || prev?.lastUpdated),
@@ -835,17 +835,17 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
           depthBackDraw: runnerDraw?.depthBack || prev?.depthBackDraw,
           depthLayDraw: runnerDraw?.depthLay || prev?.depthLayDraw,
           matchOddsDepth: data.matchOddsDepth || prev?.matchOddsDepth,
-          bookmakerBackA: bmRunnerA?.back !== undefined ? bmRunnerA.back : prev?.bookmakerBackA,
-          bookmakerLayA: bmRunnerA?.lay !== undefined ? bmRunnerA.lay : prev?.bookmakerLayA,
-          bookmakerBackB: bmRunnerB?.back !== undefined ? bmRunnerB.back : prev?.bookmakerBackB,
-          bookmakerLayB: bmRunnerB?.lay !== undefined ? bmRunnerB.lay : prev?.bookmakerLayB,
-          bookmakerBackDraw: bmRunnerDraw?.back !== undefined ? bmRunnerDraw.back : prev?.bookmakerBackDraw,
-          bookmakerLayDraw: bmRunnerDraw?.lay !== undefined ? bmRunnerDraw.lay : prev?.bookmakerLayDraw,
-          bookmakerDepthBackA: bmRunnerA?.depthBack || prev?.bookmakerDepthBackA || '100',
-          bookmakerDepthLayA: bmRunnerA?.depthLay || prev?.bookmakerDepthLayA || '100',
-          bookmakerDepthBackB: bmRunnerB?.depthBack || prev?.bookmakerDepthBackB || '100',
-          bookmakerDepthLayB: bmRunnerB?.depthLay || prev?.bookmakerDepthLayB || '100',
-          bookmakerMarketStatus: data.bookmakerMarketStatus || prev?.bookmakerMarketStatus || 'OPEN',
+          bookmakerBackA: bmRunners.length > 0 ? (bmRunnerA?.back ?? null) : prev?.bookmakerBackA,
+          bookmakerLayA: bmRunners.length > 0 ? (bmRunnerA?.lay ?? null) : prev?.bookmakerLayA,
+          bookmakerBackB: bmRunners.length > 0 ? (bmRunnerB?.back ?? null) : prev?.bookmakerBackB,
+          bookmakerLayB: bmRunners.length > 0 ? (bmRunnerB?.lay ?? null) : prev?.bookmakerLayB,
+          bookmakerBackDraw: bmRunners.length > 0 ? (bmRunnerDraw?.back ?? null) : prev?.bookmakerBackDraw,
+          bookmakerLayDraw: bmRunners.length > 0 ? (bmRunnerDraw?.lay ?? null) : prev?.bookmakerLayDraw,
+          bookmakerDepthBackA: bmRunners.length > 0 ? (bmRunnerA?.depthBack || '') : (prev?.bookmakerDepthBackA || ''),
+          bookmakerDepthLayA: bmRunners.length > 0 ? (bmRunnerA?.depthLay || '') : (prev?.bookmakerDepthLayA || ''),
+          bookmakerDepthBackB: bmRunners.length > 0 ? (bmRunnerB?.depthBack || '') : (prev?.bookmakerDepthBackB || ''),
+          bookmakerDepthLayB: bmRunners.length > 0 ? (bmRunnerB?.depthLay || '') : (prev?.bookmakerDepthLayB || ''),
+          bookmakerMarketStatus: data.bookmakerMarketStatus || prev?.bookmakerMarketStatus || 'SUSPENDED',
           ballChaloo: typeof data.ballChaloo === 'boolean' ? data.ballChaloo : prev?.ballChaloo,
           tossBackA: data.tossBackA !== undefined ? data.tossBackA : prev?.tossBackA,
           tossLayA: data.tossLayA !== undefined ? data.tossLayA : prev?.tossLayA,
@@ -1472,7 +1472,13 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     }
   ];
 
-  // Calculate dynamic Bookmaker odds (exact BPExch complementary zero-overround presentation)
+  const numPriceOrNull = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 1.01 && n <= 1000 ? n : null;
+  };
+  const isValidBmPair = (b, l) => Boolean(b && l && b < l);
+
+  // Calculate dynamic Bookmaker odds using guarded probability-space derivation
   const fallbackBm = showOdds ? deriveComplementaryBookmakerOdds({
     backOddsA: actualMatch.backOddsA,
     layOddsA: actualMatch.layOddsA,
@@ -1481,19 +1487,36 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     backOddsDraw: actualMatch.backOddsDraw,
     layOddsDraw: actualMatch.layOddsDraw,
     isTestMatch,
-  }) : {};
-  const hasServerBm = showOdds && (
+  }) : { bmStatus: 'SUSPENDED' };
+  const serverExplicitlySuspendedBm = actualMatch.bookmakerMarketStatus === 'SUSPENDED';
+  const hasServerBm = showOdds && !serverExplicitlySuspendedBm && (
     (actualMatch.bookmakerBackA != null && Number(actualMatch.bookmakerBackA) > 0) ||
     (actualMatch.bookmakerLayA != null && Number(actualMatch.bookmakerLayA) > 0) ||
     (actualMatch.bookmakerBackB != null && Number(actualMatch.bookmakerBackB) > 0) ||
     (actualMatch.bookmakerLayB != null && Number(actualMatch.bookmakerLayB) > 0)
   );
-  const bmBackOddsA = showOdds ? (hasServerBm ? (Number(actualMatch.bookmakerBackA) > 0 ? actualMatch.bookmakerBackA : null) : (fallbackBm.bmBackA || null)) : null;
-  const bmLayOddsA = showOdds ? (hasServerBm ? (Number(actualMatch.bookmakerLayA) > 0 ? actualMatch.bookmakerLayA : null) : (fallbackBm.bmLayA || null)) : null;
-  const bmBackOddsB = showOdds ? (hasServerBm ? (Number(actualMatch.bookmakerBackB) > 0 ? actualMatch.bookmakerBackB : null) : (fallbackBm.bmBackB || null)) : null;
-  const bmLayOddsB = showOdds ? (hasServerBm ? (Number(actualMatch.bookmakerLayB) > 0 ? actualMatch.bookmakerLayB : null) : (fallbackBm.bmLayB || null)) : null;
-  const bmBackOddsDraw = showOdds ? (hasServerBm ? (Number(actualMatch.bookmakerBackDraw) > 0 ? actualMatch.bookmakerBackDraw : null) : (fallbackBm.bmBackDraw || null)) : null;
-  const bmLayOddsDraw = showOdds ? (hasServerBm ? (Number(actualMatch.bookmakerLayDraw) > 0 ? actualMatch.bookmakerLayDraw : null) : (fallbackBm.bmLayDraw || null)) : null;
+  const rawBmBackA = showOdds ? (hasServerBm ? numPriceOrNull(actualMatch.bookmakerBackA) : numPriceOrNull(fallbackBm.bmBackA)) : null;
+  const rawBmLayA = showOdds ? (hasServerBm ? numPriceOrNull(actualMatch.bookmakerLayA) : numPriceOrNull(fallbackBm.bmLayA)) : null;
+  const rawBmBackB = showOdds ? (hasServerBm ? numPriceOrNull(actualMatch.bookmakerBackB) : numPriceOrNull(fallbackBm.bmBackB)) : null;
+  const rawBmLayB = showOdds ? (hasServerBm ? numPriceOrNull(actualMatch.bookmakerLayB) : numPriceOrNull(fallbackBm.bmLayB)) : null;
+  const rawBmBackDraw = showOdds ? (hasServerBm ? numPriceOrNull(actualMatch.bookmakerBackDraw) : numPriceOrNull(fallbackBm.bmBackDraw)) : null;
+  const rawBmLayDraw = showOdds ? (hasServerBm ? numPriceOrNull(actualMatch.bookmakerLayDraw) : numPriceOrNull(fallbackBm.bmLayDraw)) : null;
+
+  // Hard UI safety guard: NEVER display inverted (back >= lay), one-sided, or end-game (<= 1.05) Bookmaker quotes
+  const bmPairAValid = isValidBmPair(rawBmBackA, rawBmLayA);
+  const bmPairBValid = isValidBmPair(rawBmBackB, rawBmLayB);
+  const bmFavPrice = Math.min(...[rawBmBackA, rawBmBackB].filter(Boolean));
+  const isBmEndGame = Number.isFinite(bmFavPrice) && bmFavPrice <= 1.05;
+  const moFavBack = Math.min(...[numPriceOrNull(actualMatch.backOddsA), numPriceOrNull(actualMatch.backOddsB)].filter(Boolean));
+  const isMoEndGame = !numPriceOrNull(actualMatch.backOddsA) || !numPriceOrNull(actualMatch.backOddsB) || (Number.isFinite(moFavBack) && moFavBack <= 1.05);
+  const bmGuardFailed = !bmPairAValid || !bmPairBValid || isBmEndGame || (!isTestMatch && isMoEndGame);
+
+  const bmBackOddsA = bmGuardFailed ? null : rawBmBackA;
+  const bmLayOddsA = bmGuardFailed ? null : rawBmLayA;
+  const bmBackOddsB = bmGuardFailed ? null : rawBmBackB;
+  const bmLayOddsB = bmGuardFailed ? null : rawBmLayB;
+  const bmBackOddsDraw = bmGuardFailed ? null : rawBmBackDraw;
+  const bmLayOddsDraw = bmGuardFailed ? null : rawBmLayDraw;
 
   const statusLower = String(actualMatch.score?.statusText || actualMatch.statusText || '').toLowerCase();
   const isStumps = Boolean(
@@ -1505,24 +1528,32 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
   const effectiveBallChaloo = Boolean(isBallChaloo && isLive && !isCompleted);
   const displayedCallout = effectiveBallChaloo ? BALL_CHALOO_CALLOUT : activeBallCallout;
 
-  const hasAnyBmQuote = Boolean(bmBackOddsA || bmLayOddsA || bmBackOddsB || bmLayOddsB);
-  const isBookmakerSuspended = actualMatch.bookmakerMarketStatus === 'SUSPENDED' || effectiveBallChaloo || isStumps || !hasAnyBmQuote;
+  const isMoValidPair = (b, l) => {
+    const nb = Number(b);
+    const nl = Number(l);
+    if (nb > 0 && nl > 0) return nb < nl && nb >= 1.01 && nl <= 1000;
+    if (nb > 0) return nb >= 1.01 && nb <= 1000;
+    if (nl > 0) return nl >= 1.01 && nl <= 1000;
+    return true;
+  };
+  const moPairValid = runners.every(r => isMoValidPair(r.back === '-' ? 0 : r.back, r.lay === '-' ? 0 : r.lay));
+  const isMatchOddsSuspended = actualMatch.marketStatus === 'SUSPENDED' || !moPairValid;
 
   const bookmakerRunners = [
     {
       name: actualMatch.teamA,
       back: bmBackOddsA || "-",
-      backVol: actualMatch.bookmakerDepthBackA || "100",
+      backVol: actualMatch.bookmakerDepthBackA && actualMatch.bookmakerDepthBackA !== "0" ? actualMatch.bookmakerDepthBackA : "",
       lay: bmLayOddsA || "-",
-      layVol: actualMatch.bookmakerDepthLayA || "100",
+      layVol: actualMatch.bookmakerDepthLayA && actualMatch.bookmakerDepthLayA !== "0" ? actualMatch.bookmakerDepthLayA : "",
       flash: { back: flash.backA, lay: flash.layA }
     },
     {
       name: actualMatch.teamB,
       back: bmBackOddsB || "-",
-      backVol: actualMatch.bookmakerDepthBackB || "100",
+      backVol: actualMatch.bookmakerDepthBackB && actualMatch.bookmakerDepthBackB !== "0" ? actualMatch.bookmakerDepthBackB : "",
       lay: bmLayOddsB || "-",
-      layVol: actualMatch.bookmakerDepthLayB || "100",
+      layVol: actualMatch.bookmakerDepthLayB && actualMatch.bookmakerDepthLayB !== "0" ? actualMatch.bookmakerDepthLayB : "",
       flash: { back: flash.backB, lay: flash.layB }
     }
   ];
@@ -1531,9 +1562,9 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     bookmakerRunners.push({
       name: "The Draw",
       back: bmBackOddsDraw || "-",
-      backVol: actualMatch.bookmakerDepthBackDraw || "100",
+      backVol: actualMatch.bookmakerDepthBackDraw && actualMatch.bookmakerDepthBackDraw !== "0" ? actualMatch.bookmakerDepthBackDraw : "",
       lay: bmLayOddsDraw || "-",
-      layVol: actualMatch.bookmakerDepthLayDraw || "100",
+      layVol: actualMatch.bookmakerDepthLayDraw && actualMatch.bookmakerDepthLayDraw !== "0" ? actualMatch.bookmakerDepthLayDraw : "",
       flash: { back: flash.backDraw, lay: flash.layDraw }
     });
   }
@@ -1689,7 +1720,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                     unlockBallAudio();
                     const next = !ballVoiceEnabled;
                     setBallVoiceEnabled(next);
-                    try { localStorage.setItem('bpx_ball_voice_enabled', String(next)); } catch {}
+                    try { localStorage.setItem('bpx_ball_voice_enabled', String(next)); } catch { }
                     if (next && displayedCallout?.speech) {
                       speakBallCallout(displayedCallout.speech, {
                         tone: displayedCallout.tone,
@@ -1769,7 +1800,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
             {/* Runners List with Feature 1: Profit/Loss in Green/Red under each Team */}
             <div className="relative flex flex-col">
-              {actualMatch.marketStatus === 'SUSPENDED' && !runners.some(r => (r.back !== '-' && Number(r.back) > 0) || (r.lay !== '-' && Number(r.lay) > 0)) && !isCompleted && (
+              {isMatchOddsSuspended && !isCompleted && (
                 <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] z-10 flex items-center justify-center">
                   <div className="bg-[#1c3246] text-white px-6 py-2 rounded-full font-black text-xs tracking-widest shadow-2xl animate-pulse">
                     MARKET SUSPENDED
@@ -1817,7 +1848,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                               className={`${mobileVis} flex-col items-center justify-center py-2 active:scale-95 transition-all border-r border-white/40 disabled:opacity-50 disabled:pointer-events-none relative overflow-hidden cursor-pointer ${isMain && runner.flash?.back ? 'bg-[#5d99d6]' : (isMain ? 'bg-[#bbd9f9] sm:bg-[#72bbef] hover:bg-[#5caae4]' : 'bg-[#bbd9f9] hover:bg-[#a5d3f8]')}`}
                             >
                               <span className={`text-[14px] font-black leading-none z-10 transition-colors ${isMain && runner.flash?.back ? 'text-white' : 'text-[#1c3246]'}`}>{odd.price}</span>
-                              <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${isMain && runner.flash?.back ? 'text-white/80' : 'text-gray-600'}`}>{odd.volume}</span>
+                              {odd.volume && odd.volume !== '0' && <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${isMain && runner.flash?.back ? 'text-white/80' : 'text-gray-600'}`}>{odd.volume}</span>}
                             </button>
                           );
                         })}
@@ -1838,7 +1869,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                               className={`${mobileVis} flex-col items-center justify-center py-2 active:scale-95 transition-all border-r border-white/40 last:border-r-0 disabled:opacity-50 disabled:pointer-events-none relative overflow-hidden cursor-pointer ${isMain && runner.flash?.lay ? 'bg-[#d65d7a]' : (isMain ? 'bg-[#f8c9d4] sm:bg-[#f8a9b8] hover:bg-[#f495a8]' : 'bg-[#f8c9d4] hover:bg-[#f9b6c6]')}`}
                             >
                               <span className={`text-[14px] font-black leading-none z-10 transition-colors ${isMain && runner.flash?.lay ? 'text-white' : 'text-[#1c3246]'}`}>{odd.price}</span>
-                              <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${isMain && runner.flash?.lay ? 'text-white/80' : 'text-gray-600'}`}>{odd.volume}</span>
+                              {odd.volume && odd.volume !== '0' && <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${isMain && runner.flash?.lay ? 'text-white/80' : 'text-gray-600'}`}>{odd.volume}</span>}
                             </button>
                           );
                         })}
@@ -1949,7 +1980,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                             className={`w-16 sm:w-14 flex flex-col items-center justify-center py-2 active:scale-95 transition-all border-r border-white/40 relative overflow-hidden cursor-pointer ${runner.flash?.back ? 'bg-[#5d99d6]' : 'bg-[#bbd9f9] sm:bg-[#72bbef] hover:bg-[#5caae4]'}`}
                           >
                             <span className={`text-[14px] sm:text-[15px] font-black leading-none z-10 transition-colors ${runner.flash?.back ? 'text-white' : 'text-[#1c3246]'}`}>{runner.back}</span>
-                            <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${runner.flash?.back ? 'text-white/80' : 'text-gray-600'}`}>{runner.backVol}</span>
+                            {runner.backVol && <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${runner.flash?.back ? 'text-white/80' : 'text-gray-600'}`}>{runner.backVol}</span>}
                           </button>
                         )}
                         {runner.lay === '-' ? (
@@ -1960,7 +1991,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                             className={`w-16 sm:w-14 flex flex-col items-center justify-center py-2 active:scale-95 transition-all sm:border-r sm:border-white/40 relative overflow-hidden cursor-pointer ${runner.flash?.lay ? 'bg-[#d65d7a]' : 'bg-[#f8c9d4] sm:bg-[#f8a9b8] hover:bg-[#f495a8]'}`}
                           >
                             <span className={`text-[14px] sm:text-[15px] font-black leading-none z-10 transition-colors ${runner.flash?.lay ? 'text-white' : 'text-[#1c3246]'}`}>{runner.lay}</span>
-                            <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${runner.flash?.lay ? 'text-white/80' : 'text-gray-600'}`}>{runner.layVol}</span>
+                            {runner.layVol && <span className={`text-[9px] font-bold mt-1 z-10 transition-colors ${runner.flash?.lay ? 'text-white/80' : 'text-gray-600'}`}>{runner.layVol}</span>}
                           </button>
                         )}
                         <div className="hidden sm:block w-14 border-r border-white/40 bg-[#f8c9d4]/25"></div>
@@ -2843,42 +2874,42 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                       </thead>
                       <tbody className="divide-y divide-gray-100">
                         {filteredMatchedBets.map((b, idx) => (
-                      <tr
-                        key={idx}
-                        className={`transition-colors ${b.type === 'lay' ? 'bg-[#f8c9d4]/30 hover:bg-[#f8c9d4]/50' : 'bg-[#bbd9f9]/30 hover:bg-[#bbd9f9]/50'
-                          }`}
-                      >
-                        <td className="px-3 py-2 font-bold text-[#1c3246]">{b.runner}</td>
-                        <td className="px-3 py-2 text-center uppercase font-black">
-                          <span className={`px-2 py-0.5 rounded text-[10px] ${b.type === 'lay' ? 'bg-[#d65d7a] text-white' : 'bg-[#5d99d6] text-white'}`}>
-                            {b.type}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2 text-center font-bold text-gray-800">{b.price}</td>
-                        <td className="px-3 py-2 text-right font-black text-gray-900">{Number(b.size).toLocaleString()}</td>
-                        <td className="px-3 py-2 text-center font-bold text-gray-700">{b.better}</td>
-                        <td className="px-3 py-2 text-center font-bold text-gray-700">{b.master}</td>
-                        <td className="px-3 py-2 text-right text-gray-500 font-mono text-[10px]">
-                          {b.createdAt ? new Date(b.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '-'}
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
+                          <tr
+                            key={idx}
+                            className={`transition-colors ${b.type === 'lay' ? 'bg-[#f8c9d4]/30 hover:bg-[#f8c9d4]/50' : 'bg-[#bbd9f9]/30 hover:bg-[#bbd9f9]/50'
+                              }`}
+                          >
+                            <td className="px-3 py-2 font-bold text-[#1c3246]">{b.runner}</td>
+                            <td className="px-3 py-2 text-center uppercase font-black">
+                              <span className={`px-2 py-0.5 rounded text-[10px] ${b.type === 'lay' ? 'bg-[#d65d7a] text-white' : 'bg-[#5d99d6] text-white'}`}>
+                                {b.type}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 text-center font-bold text-gray-800">{b.price}</td>
+                            <td className="px-3 py-2 text-right font-black text-gray-900">{Number(b.size).toLocaleString()}</td>
+                            <td className="px-3 py-2 text-center font-bold text-gray-700">{b.better}</td>
+                            <td className="px-3 py-2 text-center font-bold text-gray-700">{b.master}</td>
+                            <td className="px-3 py-2 text-right text-gray-500 font-mono text-[10px]">
+                              {b.createdAt ? new Date(b.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '-'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
 
-            {/* Modal Footer */}
-            <div className="p-3 bg-gray-50 border-t border-gray-200 flex justify-end">
-              <button
-                onClick={() => setIsFullBetListOpen(false)}
-                className="bg-gray-700 hover:bg-gray-800 text-white text-xs font-black px-4 py-1.5 rounded uppercase tracking-wider"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+                  {/* Modal Footer */}
+                  <div className="p-3 bg-gray-50 border-t border-gray-200 flex justify-end">
+                    <button
+                      onClick={() => setIsFullBetListOpen(false)}
+                      className="bg-gray-700 hover:bg-gray-800 text-white text-xs font-black px-4 py-1.5 rounded uppercase tracking-wider"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </>
         );
       })()}
