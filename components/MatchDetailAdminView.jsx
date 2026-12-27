@@ -85,7 +85,7 @@ export default function MatchDetailAdminView({
   const initialTossSettledRef = useRef(null);
 
   // Ref to track alternate match IDs for socket matching without causing reconnections
-  const matchIdAltRef = useRef({ sportmonksFixtureId: null, oddsApiEventId: null });
+  const matchIdAltRef = useRef({ roanuzMatchKey: null, oddsApiEventId: null });
 
   // ── Retrieve User Session ──────────────────────────────────────────────────
   useEffect(() => {
@@ -147,7 +147,7 @@ export default function MatchDetailAdminView({
         const dataMatch = await resMatch.json();
         setMatchData(dataMatch);
         // Keep ref in sync for socket matchId matching
-        matchIdAltRef.current.sportmonksFixtureId = dataMatch?.sportmonksFixtureId ? String(dataMatch.sportmonksFixtureId) : null;
+        matchIdAltRef.current.roanuzMatchKey = dataMatch?.roanuzMatchKey ? String(dataMatch.roanuzMatchKey) : null;
         matchIdAltRef.current.oddsApiEventId = dataMatch?.oddsApiEventId ? String(dataMatch.oddsApiEventId) : null;
       }
 
@@ -440,10 +440,10 @@ export default function MatchDetailAdminView({
       const b = String(currentId).trim();
       // Direct match or stripped-prefix match
       if (a === b || a.replace(/^id/, '') === b.replace(/^id/, '')) return true;
-      // Also check against sportmonksFixtureId and oddsApiEventId via ref (avoids socket reconnection)
-      const smId = matchIdAltRef.current.sportmonksFixtureId;
+      // Also check against roanuzMatchKey and oddsApiEventId via ref (avoids socket reconnection)
+      const rzKey = matchIdAltRef.current.roanuzMatchKey;
       const oaId = matchIdAltRef.current.oddsApiEventId;
-      if (smId && (a === smId || a.replace(/^id/, '') === smId)) return true;
+      if (rzKey && (a === rzKey || a.replace(/^id/, '') === rzKey)) return true;
       if (oaId && (a === oaId || a.replace(/^id/, '') === oaId.replace(/^id/, ''))) return true;
       return false;
     };
