@@ -941,21 +941,38 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     score: { ...(rawMatch?.score || {}), ...(fetchedMatch?.score || {}) }
   } : null;
 
-  const explicitlyCompleted = Boolean(
+  const scoreStatusLower = String(actualMatch?.score?.statusText || actualMatch?.statusText || '').toLowerCase();
+  const hasExplicitWinner = Boolean(actualMatch?.winner || fetchedMatch?.winner);
+  const scTargetNum = Number(actualMatch?.score?.target || 0);
+  const scP1Runs = parseInt(String(actualMatch?.score?.teamA_runs || '0').split('/')[0], 10) || 0;
+  const scP1Wkts = parseInt(String(actualMatch?.score?.teamA_runs || '0').split('/')[1], 10) || Number(actualMatch?.score?.teamA_wickets) || 0;
+  const scP2Runs = parseInt(String(actualMatch?.score?.teamB_runs || '0').split('/')[0], 10) || 0;
+  const scP2Wkts = parseInt(String(actualMatch?.score?.teamB_runs || '0').split('/')[1], 10) || Number(actualMatch?.score?.teamB_wickets) || 0;
+  const isOneSidedTargetBreak = scTargetNum > 0 && ((scP1Runs > 0 || scP1Wkts > 0) !== (scP2Runs > 0 || scP2Wkts > 0));
+  const isLivePauseWithoutWinner = !hasExplicitWinner && (
+    scoreStatusLower.includes('innings break') ||
+    scoreStatusLower.includes('stump') ||
+    scoreStatusLower.includes('lunch') ||
+    scoreStatusLower.includes('tea') ||
+    scoreStatusLower.includes('rain') ||
+    isOneSidedTargetBreak
+  );
+
+  const explicitlyCompleted = !isLivePauseWithoutWinner && Boolean(
     fetchedMatch &&
     (fetchedMatch.isCompleted === true ||
       fetchedMatch.status === 'completed' ||
       fetchedMatch.status === 'resulted' ||
       Boolean(fetchedMatch.winner))
   );
-  const isCompleted = explicitlyCompleted || Boolean(
+  const isCompleted = explicitlyCompleted || (!isLivePauseWithoutWinner && Boolean(
     actualMatch &&
     actualMatch.status !== 'live' && // Live unless authoritative completion signal arrived
     (actualMatch.isCompleted === true ||
       actualMatch.status === 'completed' ||
       actualMatch.status === 'resulted' ||
       Boolean(actualMatch.winner))
-  );
+  ));
   const winner = actualMatch?.winner || null;
 
   const isRunnerWinner = (runnerName) => {
@@ -1638,7 +1655,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
           <div className="flex flex-col items-end pt-1">
             <span className="text-[#00c766] font-black text-2xl tracking-tighter uppercase">
-              {actualMatch.status === 'completed' ? 'CLOSED' : 'OPEN'}
+              {isCompleted ? 'CLOSED' : 'OPEN'}
             </span>
           </div>
         </div>
@@ -2200,7 +2217,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       )}
 
       {/* 3.5. BETFAIR FANCY MARKET SECTION — Rendered when available from Oddspapi Betfair live feed or selected via tab */}
-      {(activeTab === 'BetFair-Fancy' || (activeTab === 'ALL' && betfairFancyMarkets.length > 0)) && actualMatch.status !== 'completed' && (() => {
+      {(activeTab === 'BetFair-Fancy' || (activeTab === 'ALL' && betfairFancyMarkets.length > 0)) && !isCompleted && (() => {
         const hasOpenBfFancy = betfairFancyMarkets.some(f => f.status === 'OPEN');
         return (
           <div className="order-2 flex flex-col px-2 mb-2">
@@ -2298,7 +2315,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       })()}
 
       {/* 4. FANCY 2 MARKET SECTION */}
-      {(activeTab === 'ALL' || activeTab === 'Fancy-2') && actualMatch.status !== 'completed' && actualMatch.fancyMarkets && actualMatch.fancyMarkets.length > 0 && (() => {
+      {(activeTab === 'ALL' || activeTab === 'Fancy-2') && !isCompleted && actualMatch.fancyMarkets && actualMatch.fancyMarkets.length > 0 && (() => {
         const hasOpenFancy = !effectiveBallChaloo && (actualMatch.fancyMarkets || []).some(f => f.status === 'OPEN');
         return (
           <div className="order-2 flex flex-col px-2 mb-2">
@@ -2372,7 +2389,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       })()}
 
       {/* 5. TIED MATCH (OTHERS) MARKET SECTION — Directly after Fancy 2 matching screenshot order */}
-      {(activeTab === 'ALL' || activeTab === 'Others') && actualMatch.status !== 'completed' && !isTestMatch && tiedMatchData && (
+      {(activeTab === 'ALL' || activeTab === 'Others') && !isCompleted && !isTestMatch && tiedMatchData && (
         <div className="order-2 flex flex-col px-2 mb-2">
           <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden">
             <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-2.5 sm:px-3 gap-2">
@@ -2462,7 +2479,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       )}
 
       {/* 6. FIGURE MARKET SECTION (0-9 Digit Grid — universal rate 8.85, never suspended) */}
-      {(activeTab === 'ALL' || activeTab === 'Figure') && actualMatch.status !== 'completed' && actualMatch.figureMarkets && actualMatch.figureMarkets.length > 0 && (
+      {(activeTab === 'ALL' || activeTab === 'Figure') && !isCompleted && actualMatch.figureMarkets && actualMatch.figureMarkets.length > 0 && (
         actualMatch.figureMarkets.map((figureMarket, fmIdx) => {
           return (
             <div key={fmIdx} className="order-2 flex flex-col px-2 mb-2">
@@ -2525,7 +2542,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       )}
 
       {/* 7. EVEN / ODD MARKET SECTION */}
-      {(activeTab === 'ALL' || activeTab === 'Even-Odd') && actualMatch.status !== 'completed' && actualMatch.evenOddMarkets && actualMatch.evenOddMarkets.length > 0 && (() => {
+      {(activeTab === 'ALL' || activeTab === 'Even-Odd') && !isCompleted && actualMatch.evenOddMarkets && actualMatch.evenOddMarkets.length > 0 && (() => {
         const hasOpenEvenOdd = (actualMatch.evenOddMarkets || []).some(eo => eo.status === 'OPEN');
         return (
           <div className="order-2 flex flex-col px-2 mb-2">
@@ -2645,7 +2662,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
             <div className="aspect-video bg-black flex items-center justify-center text-white font-serif text-2xl italic rounded-b-sm shadow-sm">
               Match not live
             </div>
-          ) : actualMatch?.status === 'completed' ? (
+          ) : isCompleted ? (
             <div className="animate-in zoom-in duration-500">
               <div className="bg-[#0f172a] rounded-b-lg overflow-hidden shadow-2xl border-2 border-yellow-500/30">
                 <div className="px-5 py-8 bg-gradient-to-br from-[#0f172a] via-[#1e293b] to-[#0f172a] text-white text-center relative overflow-hidden">
