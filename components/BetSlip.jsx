@@ -200,13 +200,10 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
 
   const parsedOdds = parseFloat(odds);
   const liveMarketPrice = parseFloat(selection?.price);
-  const isLineMarketSlip = selection?.marketType === 'betfair_fancy';
   const isOddsAltered = selection?.price !== undefined && Number.isFinite(parsedOdds) && Number.isFinite(liveMarketPrice) && Math.abs(parsedOdds - liveMarketPrice) > 0.001;
-  const willQueueAsOpen = isOddsAltered && (
-    isLineMarketSlip
-      ? parsedOdds !== liveMarketPrice
-      : parsedOdds > liveMarketPrice + 0.001
-  );
+  // Exact-price rule: placing on the existing price goes to Matched Bets;
+  // ANY decrease OR increase away from the existing price goes to Open Bets.
+  const willQueueAsOpen = isOddsAltered;
 
   if (!selection) return null;
 
@@ -400,9 +397,9 @@ export default function BetSlip({ selection, onClose, type = "back" }) {
           {willQueueAsOpen && (
             <span
               className="bg-amber-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider"
-              title={`Matches automatically when ${type === 'lay' ? 'Lay' : 'Back'} rate reaches >= ${odds}`}
+              title={`Matches automatically when ${type === 'lay' ? 'Lay' : 'Back'} rate reaches ${odds}`}
             >
-              Open Bet (≥ {odds})
+              Open Bet (@ {odds})
             </span>
           )}
         </div>
