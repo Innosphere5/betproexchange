@@ -244,32 +244,36 @@ export default function CurrentPositionView({
   };
 
   return (
-    <div className="w-full font-sans antialiased bg-[#eaedf1] min-h-screen p-2 md:p-4 text-gray-800">
-      <div className="max-w-6xl mx-auto flex flex-col gap-3">
+    <div className="w-full font-sans antialiased bg-[#eef2f6] min-h-screen p-2.5 md:p-5 text-slate-800">
+      <div className="max-w-6xl mx-auto flex flex-col gap-3.5">
 
         {/* ─── Main Market Position Card ─── */}
-        <div className="bg-white border border-gray-300 rounded-sm shadow-xs overflow-hidden">
+        <div className="bg-white border border-slate-200 border-t-[3px] border-t-[#0e7490] rounded-xl shadow-[0_1px_3px_rgba(15,23,42,0.06)] overflow-hidden">
 
           {/* ─── Card Header Bar ─── */}
-          <div className="bg-[#f8f9fa] border-b border-gray-300 px-3 py-2 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm md:text-base font-bold text-gray-800 tracking-tight">
-                Market Position
-              </h1>
-              {lastUpdated && (
-                <span className="hidden sm:inline-block text-[11px] text-gray-400 font-mono">
-                  • {lastUpdated.toLocaleTimeString()}
-                </span>
-              )}
+          <div className="bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#0e7490] ring-4 ring-cyan-50 shrink-0" />
+              <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2 min-w-0">
+                <h1 className="text-sm md:text-base font-extrabold text-slate-900 tracking-tight truncate">
+                  Market Position
+                </h1>
+                {lastUpdated && (
+                  <span className="text-[11px] text-slate-500 font-mono tabular-nums flex items-center gap-1">
+                    <span className="hidden sm:inline text-slate-300">•</span>
+                    <Clock size={11} className="text-slate-400" />
+                    {lastUpdated.toLocaleTimeString()}
+                  </span>
+                )}
+              </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              {/* Refresh Button - Exactly matches uploaded layout */}
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 id="market-position-refresh-btn"
                 onClick={() => fetchData(false)}
                 disabled={isLoading}
-                className="bg-[#20a88a] hover:bg-[#1ca082] active:scale-95 text-white px-3 py-1 rounded text-xs font-semibold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                className="bg-[#0e7490] hover:bg-[#155e75] active:scale-95 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
               >
                 <RefreshCw size={12} className={isLoading ? "animate-spin" : ""} />
                 <span>Refresh</span>
@@ -278,36 +282,41 @@ export default function CurrentPositionView({
           </div>
 
           {/* ─── Card Content: Market Position Tables by Sport ─── */}
-          <div className="p-2 md:p-3 bg-white">
+          <div className="p-3 md:p-4 bg-slate-50/60 flex flex-col gap-3">
             {Array.from(sportsGrouped.entries()).map(([sportName, markets]) => (
               <div
                 key={sportName}
-                className="border border-gray-300 rounded-xs overflow-hidden mb-3 bg-white"
+                className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
               >
                 <table className="w-full text-left border-collapse table-fixed">
                   {/* Table Header: Column 1 = Sport Name (e.g. Cricket), Column 2 = Amount */}
                   <thead>
-                    <tr className="bg-[#f8f9fa] border-b border-gray-300 text-gray-800">
-                      <th className="px-3 py-2 text-xs md:text-sm font-bold border-r border-gray-300 w-auto">
-                        {sportName}
+                    <tr className="bg-slate-100/90 border-b border-slate-200 text-slate-700">
+                      <th className="px-3.5 py-2.5 text-xs md:text-sm font-extrabold uppercase tracking-wider border-r border-slate-200/80 w-auto">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Layers size={13} className="text-[#0e7490]" />
+                          {sportName}
+                        </span>
                       </th>
-                      <th className="px-3 py-2 text-xs md:text-sm font-bold text-right w-[110px] sm:w-[140px] md:w-[160px]">
+                      <th className="px-3.5 py-2.5 text-xs md:text-sm font-extrabold uppercase tracking-wider text-right w-[115px] sm:w-[145px] md:w-[165px]">
                         Amount
                       </th>
                     </tr>
                   </thead>
 
-                  <tbody>
+                  <tbody className="divide-y divide-slate-100">
                     {markets.length === 0 ? (
                       <tr>
                         <td
                           colSpan={2}
-                          className="px-4 py-8 text-center text-gray-400 text-xs font-medium"
+                          className="px-4 py-10 text-center text-slate-400 text-xs font-medium"
                         >
-                          <div className="flex flex-col items-center justify-center gap-1">
-                            <AlertCircle size={20} className="text-gray-300" />
-                            <span>No active market positions</span>
-                            <span className="text-[11px] text-gray-400">
+                          <div className="flex flex-col items-center justify-center gap-1.5">
+                            <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center">
+                              <AlertCircle size={20} className="text-slate-400" />
+                            </div>
+                            <span className="font-bold text-slate-600 text-sm">No active market positions</span>
+                            <span className="text-[11px] text-slate-400 max-w-sm">
                               Positions will appear when downline bettors place bets on live cricket markets.
                             </span>
                           </div>
@@ -322,19 +331,19 @@ export default function CurrentPositionView({
                           <tr
                             key={market.key}
                             onClick={() => handleOpenMarket(market)}
-                            className="border-b border-gray-300 transition-colors hover:bg-gray-50/90 cursor-pointer group"
+                            className="transition-colors hover:bg-cyan-50/40 cursor-pointer group"
                           >
-                            {/* Left Column: {Match Name} / {Market Name} in Teal Green */}
-                            <td className="px-3 py-2.5 border-r border-gray-300 align-middle">
+                            {/* Left Column: {Match Name} / {Market Name} */}
+                            <td className="px-3.5 py-3 border-r border-slate-100 align-middle">
                               <div className="flex items-center justify-between gap-2">
-                                <div className="flex flex-col gap-0.5">
-                                  <span className="text-[#20a88a] group-hover:underline font-medium text-xs sm:text-sm leading-snug break-words">
+                                <div className="flex flex-col gap-1 min-w-0">
+                                  <span className="text-[#0f172a] group-hover:text-[#0e7490] font-bold text-xs sm:text-sm leading-snug break-words transition-colors">
                                     {market.marketTitle}
                                   </span>
                                   {market.isResulted && (
-                                    <div className="flex items-center gap-2 mt-0.5">
-                                      <span className="bg-emerald-600 text-white text-[9px] font-black px-1.5 py-0.2 rounded uppercase flex items-center gap-1">
-                                        <Trophy size={9} className="text-yellow-300" /> Winner: {market.winner || "Declared"}
+                                    <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                                      <span className="bg-[#0e7490] text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wide flex items-center gap-1">
+                                        <Trophy size={9} className="text-amber-300" /> Winner: {market.winner || "Declared"}
                                       </span>
                                       <button
                                         type="button"
@@ -342,7 +351,7 @@ export default function CurrentPositionView({
                                           e.stopPropagation();
                                           router.push(`/${role}/reports?tab=Daily Report`);
                                         }}
-                                        className="text-[10px] font-bold text-[#20a88a] hover:underline cursor-pointer"
+                                        className="text-[10px] font-bold text-[#0e7490] hover:underline cursor-pointer"
                                       >
                                         Daily Report →
                                       </button>
@@ -352,29 +361,29 @@ export default function CurrentPositionView({
                                           e.stopPropagation();
                                           router.push(`/${role}/reports?tab=Final Sheet`);
                                         }}
-                                        className="text-[10px] font-bold text-gray-600 hover:underline cursor-pointer"
+                                        className="text-[10px] font-bold text-slate-600 hover:underline cursor-pointer"
                                       >
                                         Final Sheet →
                                       </button>
                                     </div>
                                   )}
                                 </div>
-                                <span className="text-gray-400 group-hover:text-[#20a88a] flex-shrink-0 transition-colors">
-                                  <ChevronDown size={14} />
+                                <span className="w-6 h-6 rounded-full bg-slate-100 group-hover:bg-cyan-100 text-slate-400 group-hover:text-[#0e7490] flex items-center justify-center shrink-0 transition-colors">
+                                  <ChevronDown size={14} className="-rotate-90" />
                                 </span>
                               </div>
                             </td>
 
-                            {/* Right Column: Amount (Red if negative, Green if positive) */}
-                            <td className="px-3 py-2.5 text-right font-bold text-xs sm:text-sm align-middle select-none">
+                            {/* Right Column: Amount (Red if negative, Emerald-Teal if positive) */}
+                            <td className="px-3.5 py-3 text-right font-extrabold text-xs sm:text-sm align-middle select-none tabular-nums">
                               <span
-                                className={
+                                className={`inline-flex items-center justify-end px-2 py-0.5 rounded-md ${
                                   isNegative
-                                    ? "text-[#dc2626]"
+                                    ? "text-[#dc2626] bg-red-50"
                                     : isPositive
-                                      ? "text-[#16a34a]"
-                                      : "text-gray-700"
-                                }
+                                      ? "text-[#047857] bg-emerald-50"
+                                      : "text-slate-600 bg-slate-100"
+                                }`}
                               >
                                 {formatAmountDisplay(market.amount)}
                               </span>
