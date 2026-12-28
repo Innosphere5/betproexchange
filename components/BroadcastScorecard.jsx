@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, List, BarChart2, Users } from "lucide-react";
+import { isMatchInInningsBreak } from "../lib/inningsBreak";
 
 const cleanCommentary = (raw) =>
   String(raw || "")
@@ -122,13 +123,20 @@ export default function BroadcastScorecard({ actualMatch, scoreAgeSec = 0 }) {
   const activeBattingTeamName = score.battingTeamName || (isTeamABatting ? teamAName : teamBName);
   const activeTeamStats = isTeamABatting ? teamAInfo : teamBInfo;
 
+  const isInningsBreak = isMatchInInningsBreak({ ...actualMatch, score });
+
   const teamARightLabel =
     !teamAInfo.hasBatted && isTeamABatting === false && inningsNum === 1 ? "Yet to bat" : teamAInfo.display;
   const teamBRightLabel =
     !teamBInfo.hasBatted && isTeamABatting === true && inningsNum === 1 ? "Yet to bat" : teamBInfo.display;
 
-  // Build dynamic summary status string under header
+  // Build dynamic summary status string under header (INNINGS BREAK takes top priority!)
   const summaryLine = useMemo(() => {
+    if (isInningsBreak) {
+      return Number(score.target) > 0
+        ? `INNINGS BREAK — Target ${score.target} runs`
+        : "INNINGS BREAK";
+    }
     if (score.remRuns > 0 && score.remBalls > 0) {
       return `${activeBattingTeamName} need ${score.remRuns} runs in ${score.remBalls} balls.`;
     }
@@ -142,7 +150,7 @@ export default function BroadcastScorecard({ actualMatch, scoreAgeSec = 0 }) {
       return `${activeBattingTeamName} are ${activeTeamStats.runs} for ${activeTeamStats.wickets} after ${oversStr} overs.`;
     }
     return "Match in progress";
-  }, [score.remRuns, score.remBalls, score.target, score.statusText, activeBattingTeamName, activeTeamStats, oversNumeric, oversStr]);
+  }, [isInningsBreak, score.remRuns, score.remBalls, score.target, score.statusText, activeBattingTeamName, activeTeamStats, oversNumeric, oversStr]);
 
   // Determine Run Rate Chart parameters from REAL API data (no fake waves or synthetic W markers)
   const activeInnsDisplayTeam =
@@ -281,9 +289,15 @@ export default function BroadcastScorecard({ actualMatch, scoreAgeSec = 0 }) {
       <div className="relative bg-gradient-to-b from-[#080d24] to-[#0c1438] px-3 pt-0 pb-2.5 border-b border-[#1c2552]">
         {/* Top Centered INN Pill */}
         <div className="flex justify-center mb-1.5">
-          <div className="bg-[#1b2245] border-x border-b border-[#2e386d] px-3 py-0.5 rounded-b text-[10px] font-bold tracking-wider text-slate-200 uppercase">
-            INN {inningsNum} <span className="text-slate-400 mx-1">|</span> {oversStr} OV
-          </div>
+          {isInningsBreak ? (
+            <div className="bg-[#00a86b] border-x border-b border-[#34d399] px-3 py-0.5 rounded-b text-[10px] font-black tracking-widest text-white uppercase animate-pulse">
+              INNINGS BREAK
+            </div>
+          ) : (
+            <div className="bg-[#1b2245] border-x border-b border-[#2e386d] px-3 py-0.5 rounded-b text-[10px] font-bold tracking-wider text-slate-200 uppercase">
+              INN {inningsNum} <span className="text-slate-400 mx-1">|</span> {oversStr} OV
+            </div>
+          )}
         </div>
 
         {/* Team Names + Center Combined Score */}

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { isMatchInInningsBreak, isMatchTrulyCompleted, getInningsPhaseLabel } from "../lib/inningsBreak";
 import {
   Menu,
   ArrowLeft,
@@ -473,6 +474,8 @@ export default function MatchDetailAdminView({
             battingTeam: data.battingTeam ?? prev?.score?.battingTeam,
             battingTeamName: data.battingTeamName ?? prev?.score?.battingTeamName,
             statusText: data.statusText ?? prev?.score?.statusText,
+            playStatus: data.playStatus ?? prev?.score?.playStatus,
+            isInningsBreak: typeof data.isInningsBreak === 'boolean' ? data.isInningsBreak : prev?.score?.isInningsBreak,
             batsmen: data.batsmen ?? prev?.score?.batsmen,
             bowler: data.bowler ?? prev?.score?.bowler,
             lastBall: data.lastBall ?? prev?.score?.lastBall,
@@ -548,16 +551,11 @@ export default function MatchDetailAdminView({
   const shortA = useMemo(() => teamA.slice(0, 4).toUpperCase(), [teamA]);
   const shortB = useMemo(() => teamB.slice(0, 4).toUpperCase(), [teamB]);
 
-  // Status computation
-  const isCompleted = Boolean(
-    matchData?.status !== 'live' && // A live match is NEVER completed
-    (matchData?.isCompleted === true ||
-    matchData?.status === "completed" ||
-    matchData?.status === "resulted" ||
-    Boolean(matchData?.winner))
-  );
-  const winner = matchData?.winner || null;
-  const isLive = Boolean(matchData && (matchData.status === "live" || matchData.inplay === true)) && !isCompleted;
+  // Status computation (universal T10/T20/ODI/Test innings-break protection)
+  const isInningsBreak = isMatchInInningsBreak(matchData);
+  const isCompleted = isMatchTrulyCompleted(matchData);
+  const winner = isInningsBreak ? null : (matchData?.winner || null);
+  const isLive = Boolean(isInningsBreak || (matchData && (matchData.status === "live" || matchData.inplay === true))) && !isCompleted;
   const isSuspended = Boolean(matchData?.marketStatus === "SUSPENDED" || matchData?.isSuspended === true || matchData?.status === "suspended");
 
   const isRunnerWinner = useCallback((runnerName) => {
@@ -1473,6 +1471,22 @@ export default function MatchDetailAdminView({
         {/* ─── 2. MAIN CONTENT AREA (All requested sections accurately rendered) ─── */}
         <div className="p-2 sm:p-3 flex flex-col gap-3 bg-[#eaedf1] flex-1">
 
+          {/* ══════════ INNINGS BREAK BANNER ══════════ */}
+          {isInningsBreak && (
+            <div className="bg-sky-50 border border-sky-300 rounded-sm p-3 shadow-xs flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="bg-[#00a86b] text-white text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest animate-pulse">
+                  INNINGS BREAK
+                </span>
+                <span className="text-xs sm:text-sm font-black text-sky-950 uppercase tracking-tight">
+                  {Number(matchData?.score?.target || 0) > 0
+                    ? `Target ${matchData.score.target} runs — Next innings starting soon`
+                    : "Innings complete — Next innings starting soon"}
+                </span>
+              </div>
+            </div>
+          )}
+
           {/* ══════════ COMPLETED MATCH RESULT & REPORT REDIRECTION BANNER ══════════ */}
           {isCompleted && (
             <div className="bg-emerald-50 border border-emerald-300 rounded-sm p-3 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -2089,12 +2103,16 @@ export default function MatchDetailAdminView({
                   <div className="text-[11px] font-black text-[#00e676]">
                     {isCompleted ? (
                       <span>Match Ended ({winner || "Result Declared"})</span>
+                    ) : isInningsBreak ? (
+                      <span className="text-emerald-300 uppercase tracking-wider">
+                        {Number(scoreData.target) > 0 ? `INNINGS BREAK — Target ${scoreData.target}` : "INNINGS BREAK"}
+                      </span>
                     ) : scoreData.remRuns > 0 && scoreData.remBalls > 0 ? (
                       `Need ${scoreData.remRuns} runs in ${scoreData.remBalls} balls`
                     ) : scoreData.target > 0 ? (
                       "Target achieved"
                     ) : isLive ? (
-                      "1st Innings in progress"
+                      getInningsPhaseLabel(matchData)
                     ) : (
                       "Match Scheduled"
                     )}

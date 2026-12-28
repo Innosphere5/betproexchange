@@ -5,6 +5,7 @@ import { getApiUrl } from "../lib/apiConfig";
 import { formatTossBannerText } from "../lib/tossFormat";
 import { isTestMatchFormat, getDefaultTiedMatchMarket, deriveComplementaryBookmakerOdds } from "../lib/matchFormat";
 import { isScoreOlder } from "../lib/scoreSync";
+import { isMatchInInningsBreak, isMatchTrulyCompleted } from "../lib/inningsBreak";
 import {
   CALLOUT_TONE_CLASSES,
   BALL_CHALOO_CALLOUT,
@@ -682,6 +683,8 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
               battingTeamName: data.battingTeamName ?? prev?.score?.battingTeamName,
               bowlingTeamName: data.bowlingTeamName ?? prev?.score?.bowlingTeamName,
               statusText: data.statusText ?? prev?.score?.statusText,
+              playStatus: data.playStatus ?? prev?.score?.playStatus,
+              isInningsBreak: typeof data.isInningsBreak === 'boolean' ? data.isInningsBreak : prev?.score?.isInningsBreak,
               batsmen: data.batsmen ?? prev?.score?.batsmen,
               bowler: data.bowler ?? prev?.score?.bowler,
               lastBall: data.lastBall ?? prev?.score?.lastBall,
@@ -739,12 +742,19 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
     const handleMatchSettled = (data) => {
       if (isSameMatch(data.matchId, matchId)) {
-        setFetchedMatch(prev => ({
-          ...(prev || {}),
-          status: 'completed',
-          winner: data.winner,
-          isCompleted: true
-        }));
+        setFetchedMatch(prev => {
+          const winnerUpper = String(data.winner || '').toUpperCase().trim();
+          const isTerminalVoid = ['VOID', 'REFUND', 'NO RESULT', 'ABANDONED'].includes(winnerUpper);
+          if (prev && !isTerminalVoid && isMatchInInningsBreak(prev)) {
+            return prev;
+          }
+          return {
+            ...(prev || {}),
+            status: 'completed',
+            winner: data.winner,
+            isCompleted: true
+          };
+        });
         fetchBetsAndExposure();
       }
     };
@@ -941,39 +951,13 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     score: { ...(rawMatch?.score || {}), ...(fetchedMatch?.score || {}) }
   } : null;
 
-  const scoreStatusLower = String(actualMatch?.score?.statusText || actualMatch?.statusText || '').toLowerCase();
-  const hasExplicitWinner = Boolean(actualMatch?.winner || fetchedMatch?.winner);
-  const scTargetNum = Number(actualMatch?.score?.target || 0);
-  const scP1Runs = parseInt(String(actualMatch?.score?.teamA_runs || '0').split('/')[0], 10) || 0;
-  const scP1Wkts = parseInt(String(actualMatch?.score?.teamA_runs || '0').split('/')[1], 10) || Number(actualMatch?.score?.teamA_wickets) || 0;
-  const scP2Runs = parseInt(String(actualMatch?.score?.teamB_runs || '0').split('/')[0], 10) || 0;
-  const scP2Wkts = parseInt(String(actualMatch?.score?.teamB_runs || '0').split('/')[1], 10) || Number(actualMatch?.score?.teamB_wickets) || 0;
-  const isOneSidedTargetBreak = scTargetNum > 0 && ((scP1Runs > 0 || scP1Wkts > 0) !== (scP2Runs > 0 || scP2Wkts > 0));
-  const isLivePauseWithoutWinner = !hasExplicitWinner && (
-    scoreStatusLower.includes('innings break') ||
-    scoreStatusLower.includes('stump') ||
-    scoreStatusLower.includes('lunch') ||
-    scoreStatusLower.includes('tea') ||
-    scoreStatusLower.includes('rain') ||
-    isOneSidedTargetBreak
-  );
-
-  const explicitlyCompleted = !isLivePauseWithoutWinner && Boolean(
+  const isInningsBreak = isMatchInInningsBreak(actualMatch);
+  const explicitlyCompleted = !isInningsBreak && Boolean(
     fetchedMatch &&
-    (fetchedMatch.isCompleted === true ||
-      fetchedMatch.status === 'completed' ||
-      fetchedMatch.status === 'resulted' ||
-      Boolean(fetchedMatch.winner))
+    isMatchTrulyCompleted(fetchedMatch)
   );
-  const isCompleted = explicitlyCompleted || (!isLivePauseWithoutWinner && Boolean(
-    actualMatch &&
-    actualMatch.status !== 'live' && // Live unless authoritative completion signal arrived
-    (actualMatch.isCompleted === true ||
-      actualMatch.status === 'completed' ||
-      actualMatch.status === 'resulted' ||
-      Boolean(actualMatch.winner))
-  ));
-  const winner = actualMatch?.winner || null;
+  const isCompleted = !isInningsBreak && (explicitlyCompleted || isMatchTrulyCompleted(actualMatch));
+  const winner = isInningsBreak ? null : (actualMatch?.winner || null);
 
   const isRunnerWinner = (runnerName) => {
     if (!isCompleted || !winner || !runnerName) return false;
@@ -993,7 +977,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const todayEnd = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
   const isToday = actualMatch ? (startTimeObj >= todayStart && startTimeObj < todayEnd) : false;
-  const isLive = Boolean(actualMatch && (actualMatch.status === 'live' || actualMatch.inplay === true)) && !isCompleted;
+  const isLive = Boolean(isInningsBreak || (actualMatch && (actualMatch.status === 'live' || actualMatch.inplay === true))) && !isCompleted;
   // In-play markets (Fancy-2, Figure, Even-Odd, Others/Tied) strictly show when match is LIVE
   const showLiveMarkets = isLive;
 
@@ -1311,10 +1295,12 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
       lastBall: sc.lastBall || '',
       overs: curOvers,
       delta: sameInnings ? { thisOverChanged, hasScoreAdvance, runsDelta, wicketsDelta, ballsDelta } : null,
+      statusText: sc.statusText || actualMatch?.statusText || '',
+      isInningsBreak,
     });
     setActiveBallCallout(resolved);
 
-    const isNewDelivery = isSameTrackingMatch && nextSig !== prev.sig && (thisOverChanged || hasScoreAdvance);
+    const isNewDelivery = !isInningsBreak && isSameTrackingMatch && nextSig !== prev.sig && (thisOverChanged || hasScoreAdvance);
     ballTrackerRef.current = {
       matchId,
       initialized: true,
@@ -1353,6 +1339,9 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     actualMatch?.score?.teamA_wickets,
     actualMatch?.score?.teamB_wickets,
     actualMatch?.score?.thisOver,
+    actualMatch?.score?.statusText,
+    actualMatch?.score?.isInningsBreak,
+    isInningsBreak,
     actualMatch?.score?.prevOver,
     actualMatch?.score?.lastBall,
   ]);
@@ -1542,7 +1531,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     statusLower.includes('tea')
   );
 
-  const effectiveBallChaloo = Boolean(isBallChaloo && isLive && !isCompleted);
+  const effectiveBallChaloo = Boolean(isBallChaloo && isLive && !isCompleted && !isInningsBreak);
   const displayedCallout = effectiveBallChaloo ? BALL_CHALOO_CALLOUT : activeBallCallout;
 
   const isBookmakerSuspended = Boolean(
@@ -1731,11 +1720,19 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                   )}
                   <div className="text-[10px] font-semibold text-gray-300 flex items-center gap-3 flex-wrap">
                     <span>This Over :{thisOverStr ? <span className="font-mono text-white font-bold ml-1">{thisOverStr}</span> : <span className="font-mono text-gray-400 font-bold ml-1">-</span>}</span>
-                    {Number(remBalls) > 0 && Number(remRuns) > 0 && (
-                      <span className="text-emerald-300 font-bold">{remRuns} of {remBalls} balls</span>
-                    )}
-                    {Number(rrr) > 0 && (
-                      <span className="text-amber-400 font-extrabold">RRR: {rrr}</span>
+                    {isInningsBreak ? (
+                      <span className="px-1.5 py-0.5 rounded bg-[#00a86b]/25 border border-[#00e676]/50 text-[#00e676] font-black tracking-wider uppercase">
+                        INNINGS BREAK
+                      </span>
+                    ) : (
+                      <>
+                        {Number(remBalls) > 0 && Number(remRuns) > 0 && (
+                          <span className="text-emerald-300 font-bold">{remRuns} of {remBalls} balls</span>
+                        )}
+                        {Number(rrr) > 0 && (
+                          <span className="text-amber-400 font-extrabold">RRR: {rrr}</span>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
@@ -2700,7 +2697,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                 </div>
               </div>
             </div>
-          ) : actualMatch?.status === 'live' ? (
+          ) : (actualMatch?.status === 'live' || isInningsBreak) ? (
             <BroadcastScorecard actualMatch={actualMatch} scoreAgeSec={scoreAgeSec} />
           ) : (
             <div className="animate-in fade-in duration-500">

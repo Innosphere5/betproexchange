@@ -11,6 +11,7 @@ import NotificationPopup from "./NotificationPopup";
 import BetSlip from "./BetSlip";
 import { isWithinTodayTomorrowOrLive } from "../lib/matchFormat";
 import { isScoreOlder } from "../lib/scoreSync";
+import { isMatchInInningsBreak } from "../lib/inningsBreak";
 
 // Create a context for dashboard state
 export const DashboardContext = createContext();
@@ -56,8 +57,10 @@ const getAuthToken = () => {
 
 const normalizeMatchIdKey = (id) => String(id || '').trim().replace(/^id/i, '');
 
-const isMatchCompletedOrEnded = (m) =>
-  Boolean(m && (m.status === 'completed' || m.status === 'resulted' || m.winner || m.isCompleted));
+const isMatchCompletedOrEnded = (m) => {
+  if (!m || isMatchInInningsBreak(m)) return false;
+  return Boolean(m.status === 'completed' || m.status === 'resulted' || m.winner || m.isCompleted);
+};
 
 const filterActiveMatches = (list) => {
   if (!Array.isArray(list)) return [];
