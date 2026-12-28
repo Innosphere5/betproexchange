@@ -845,8 +845,8 @@ export default function MatchDetailAdminView({
 
       return (
         <div
-          className={`text-[12px] sm:text-[13px] font-black mt-0.5 tracking-tight ${
-            isNegative ? "text-[#dc2626]" : "text-[#009866]"
+          className={`text-[12px] sm:text-[13px] font-extrabold mt-0.5 tracking-tight tabular-nums ${
+            isNegative ? "text-[#dc2626]" : "text-[#047857]"
           }`}
         >
           {isNegative ? `-${formatted}` : `+${formatted}`}
@@ -879,16 +879,16 @@ export default function MatchDetailAdminView({
     if (yesVal !== undefined && noVal !== undefined && (yesVal !== 0 || noVal !== 0)) {
       return (
         <div className="flex flex-col">
-          <div className="text-[12px] font-black mt-0.5 flex items-center gap-1.5">
-            <span className={yesVal >= 0 ? "text-[#009866]" : "text-[#dc2626]"}>
+          <div className="text-[12px] font-extrabold mt-0.5 flex items-center gap-1.5 tabular-nums">
+            <span className={yesVal >= 0 ? "text-[#047857]" : "text-[#dc2626]"}>
               {yesVal >= 0 ? `+${Math.round(yesVal).toLocaleString("en-IN")}` : `-${Math.abs(Math.round(yesVal)).toLocaleString("en-IN")}`}
             </span>
-            <span className="text-gray-400">/</span>
-            <span className={noVal >= 0 ? "text-[#009866]" : "text-[#dc2626]"}>
+            <span className="text-slate-400">/</span>
+            <span className={noVal >= 0 ? "text-[#047857]" : "text-[#dc2626]"}>
               {noVal >= 0 ? `+${Math.round(noVal).toLocaleString("en-IN")}` : `-${Math.abs(Math.round(noVal)).toLocaleString("en-IN")}`}
             </span>
           </div>
-          <span className="text-[10px] font-bold text-blue-600 hover:underline cursor-pointer mt-0.5">Book</span>
+          <span className="text-[10px] font-bold text-[#0e7490] hover:underline cursor-pointer mt-0.5">Book</span>
         </div>
       );
     }
@@ -898,15 +898,15 @@ export default function MatchDetailAdminView({
       const isNeg = singleExp < 0;
       return (
         <div className="flex flex-col">
-          <div className={`text-[12px] font-black mt-0.5 ${isNeg ? "text-[#dc2626]" : "text-[#009866]"}`}>
+          <div className={`text-[12px] font-extrabold mt-0.5 tabular-nums ${isNeg ? "text-[#dc2626]" : "text-[#047857]"}`}>
             {isNeg ? `-${Math.abs(Math.round(singleExp)).toLocaleString("en-IN")}` : `+${Math.round(singleExp).toLocaleString("en-IN")}`}
           </div>
-          <span className="text-[10px] font-bold text-blue-600 hover:underline cursor-pointer mt-0.5">Book</span>
+          <span className="text-[10px] font-bold text-[#0e7490] hover:underline cursor-pointer mt-0.5">Book</span>
         </div>
       );
     }
 
-    return <span className="text-[11px] font-black text-[#00c766] hover:underline cursor-pointer mt-0.5">Book</span>;
+    return <span className="text-[11px] font-extrabold text-[#0e7490] hover:underline cursor-pointer mt-0.5">Book</span>;
   }, [betsData, adminExposureData, getRunnerExposure]);
 
   // ── Render Digit Exposure (Figure) ───────────────────────────────────────
@@ -928,7 +928,7 @@ export default function MatchDetailAdminView({
     const isNegative = exp < 0;
     const formatted = Math.abs(Math.round(exp)).toLocaleString("en-IN");
     return (
-      <div className={`text-[10px] font-black py-0.5 border-t border-gray-200 text-center leading-none tracking-tight ${isNegative ? 'text-[#dc2626] bg-[#fbe2e8]/40' : 'text-[#009866] bg-[#dcecfd]/40'}`}>
+      <div className={`text-[10px] font-extrabold py-0.5 border-t border-slate-200 text-center leading-none tracking-tight tabular-nums ${isNegative ? 'text-[#dc2626] bg-rose-50' : 'text-[#047857] bg-emerald-50'}`}>
         {isNegative ? `-${formatted}` : `+${formatted}`}
       </div>
     );
@@ -1386,80 +1386,85 @@ export default function MatchDetailAdminView({
   const isShowAll = selectedMarketType === "ALL";
 
   return (
-    <div className="w-full bg-[#eaedf1] min-h-screen text-gray-800 font-sans antialiased pb-12 select-none">
-      <div className="max-w-2xl sm:max-w-3xl mx-auto flex flex-col bg-white shadow-md min-h-screen">
+    <div className="w-full bg-[#eef2f6] min-h-screen text-slate-800 font-sans antialiased pb-12 select-none">
+      <div className="max-w-2xl sm:max-w-3xl mx-auto flex flex-col bg-[#eef2f6] min-h-screen">
         
-        {/* ─── 1. TOP MOBILE/PARENT HEADER ─── */}
-        <div className="bg-[#243f55] text-white border-b border-white/10 px-3 py-2 flex items-center justify-between sticky top-0 z-30 shadow-md">
-          <div className="flex items-center gap-2">
+        {/* ─── 1. TOP MOBILE/PARENT HEADER (Reference-Inspired Clean Bar) ─── */}
+        <div className="bg-white text-slate-800 border-b border-slate-200 px-3 py-2.5 flex items-center justify-between sticky top-0 z-30 shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               onClick={handleBackToPositions}
-              className="flex items-center gap-1 px-2 py-1 bg-white/10 hover:bg-white/20 active:scale-95 rounded text-white text-xs font-bold cursor-pointer transition-colors"
+              className="flex items-center gap-1 px-2 py-1.5 bg-slate-100 hover:bg-slate-200/80 active:scale-95 rounded-lg text-slate-700 text-xs font-bold cursor-pointer transition-colors shrink-0"
               title="Back to Positions"
             >
-              <ArrowLeft size={16} />
+              <ArrowLeft size={15} />
               <span className="hidden sm:inline">Back</span>
             </button>
 
-            <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-white">
-              <span className="font-semibold text-white flex items-center gap-0.5 cursor-pointer">
-                <span>{displayUsername}</span>
-                <span className="text-gray-300 font-normal">({displayRoleTitle})</span>
-              </span>
-
-              <span className="text-gray-300 font-mono text-[11px] sm:text-xs">
-                • B: <span className="font-bold text-white">{displayBalance}</span>
+            <div className="flex items-center gap-1.5 text-xs sm:text-[13px] font-semibold text-slate-700 min-w-0">
+              <span className="font-bold text-slate-900 flex items-center gap-1 truncate">
+                <span className="truncate">{displayUsername}</span>
+                <span className="text-slate-500 font-medium text-[11px] sm:text-xs">({displayRoleTitle})</span>
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">
+              <span className="text-slate-500 font-sans font-semibold">B:</span>
+              <span className="font-extrabold text-slate-900">{displayBalance}</span>
+              <span className="text-slate-300">|</span>
+              <span className="text-slate-500 font-sans font-semibold">Exp:</span>
+              <span className={`font-extrabold ${totalMarketExposure < 0 ? "text-[#dc2626]" : "text-slate-800"}`}>
+                {displayExposure}
+              </span>
+            </div>
             <button
               onClick={() => fetchAllData(false)}
               disabled={isLoading}
-              className="p-1.5 text-gray-300 hover:text-white rounded transition-colors cursor-pointer"
+              className="p-1.5 text-slate-500 hover:text-[#0e7490] hover:bg-cyan-50 rounded-lg transition-colors cursor-pointer"
               title="Refresh Odds & Bets"
             >
-              <RefreshCw size={15} className={isLoading ? "animate-spin text-[#00c766]" : ""} />
+              <RefreshCw size={15} className={isLoading ? "animate-spin text-[#0e7490]" : ""} />
             </button>
           </div>
         </div>
 
         {/* ─── MATCH HEADER BANNER ─── */}
-        <div className="bg-[#1d3548] text-white px-4 py-2.5 flex items-center justify-between border-b border-white/5">
-          <div className="flex flex-col">
-            <div className="flex items-center gap-1.5 text-[11px] text-[#00c766] font-black uppercase tracking-wider">
-              <Clock size={12} strokeWidth={3} className="text-[#00c766]" />
-              <span>{isLive ? "LIVE NOW" : "UPCOMING"} | {matchDateFormatted}</span>
+        <div className="bg-[#0f172a] text-white px-4 py-3 flex items-center justify-between gap-2 border-b border-slate-800">
+          <div className="flex flex-col min-w-0">
+            <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-cyan-300 font-bold uppercase tracking-wider">
+              <Clock size={12} strokeWidth={2.5} className="text-cyan-400 shrink-0" />
+              <span className="truncate">{isLive ? "LIVE NOW" : "UPCOMING"} • {matchDateFormatted}</span>
             </div>
-            <h1 className="text-base sm:text-lg font-black text-white tracking-tight mt-0.5">
+            <h1 className="text-[15px] sm:text-lg font-extrabold text-white tracking-tight mt-0.5 leading-snug">
               {matchName}
             </h1>
             {!isLive && !isCompleted && !isMatchLive && !(Number(parseFloat(String(scoreData?.displayOvers || '0'))) > 0) && formatTossBannerText(matchData?.tossWinner ?? matchData?.score?.tossWinner, matchData?.tossDecision ?? matchData?.score?.tossDecision) && (
-              <div className="text-xs font-black text-[#00e676] uppercase tracking-wide mt-0.5">
+              <div className="text-[11px] font-bold text-emerald-300 uppercase tracking-wide mt-0.5">
                 {formatTossBannerText(matchData?.tossWinner ?? matchData?.score?.tossWinner, matchData?.tossDecision ?? matchData?.score?.tossDecision)}
               </div>
             )}
           </div>
-          <div className="flex flex-col items-end">
-            <span className={`text-[11px] font-black uppercase px-2 py-0.5 rounded-full ${isLive ? 'bg-emerald-600 text-white animate-pulse' : isCompleted ? 'bg-purple-600 text-white' : 'bg-blue-600 text-white'}`}>
+          <div className="flex flex-col items-end shrink-0">
+            <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full ${isLive ? 'bg-[#0e7490] text-white animate-pulse' : isCompleted ? 'bg-slate-600 text-white' : 'bg-indigo-600 text-white'}`}>
               {isCompleted ? "COMPLETED" : isLive ? "IN PLAY" : "UPCOMING"}
             </span>
           </div>
         </div>
 
-        {/* ─── MARKET SELECTOR TABS (BPExch Style) ─── */}
-        <div className="bg-[#142634] px-2 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar border-b border-white/10 sticky top-[45px] z-20">
+        {/* ─── MARKET SELECTOR TABS ─── */}
+        <div className="bg-white px-2.5 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar border-b border-slate-200 sticky top-[51px] z-20 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           {availableTabs.map((tab) => {
             const isSelected = selectedMarketType === tab;
             return (
               <button
                 key={tab}
                 onClick={() => setSelectedMarketType(tab)}
-                className={`px-3.5 py-1 rounded text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer shadow-xs ${
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wide transition-all whitespace-nowrap cursor-pointer ${
                   isSelected
-                    ? "bg-[#00a884] text-white font-extrabold"
-                    : "bg-[#253849] hover:bg-[#2f465a] text-gray-300"
+                    ? "bg-[#0e7490] text-white shadow-xs"
+                    : "bg-slate-100 hover:bg-slate-200 text-slate-600"
                 }`}
               >
                 {tab}
@@ -1469,16 +1474,16 @@ export default function MatchDetailAdminView({
         </div>
 
         {/* ─── 2. MAIN CONTENT AREA (All requested sections accurately rendered) ─── */}
-        <div className="p-2 sm:p-3 flex flex-col gap-3 bg-[#eaedf1] flex-1">
+        <div className="p-2.5 sm:p-3.5 flex flex-col gap-3 bg-[#eef2f6] flex-1">
 
           {/* ══════════ INNINGS BREAK BANNER ══════════ */}
           {isInningsBreak && (
-            <div className="bg-sky-50 border border-sky-300 rounded-sm p-3 shadow-xs flex items-center justify-between gap-3">
+            <div className="bg-cyan-50 border border-cyan-200 rounded-xl p-3 shadow-xs flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <span className="bg-[#00a86b] text-white text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest animate-pulse">
+                <span className="bg-[#0e7490] text-white text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest animate-pulse shrink-0">
                   INNINGS BREAK
                 </span>
-                <span className="text-xs sm:text-sm font-black text-sky-950 uppercase tracking-tight">
+                <span className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight">
                   {Number(matchData?.score?.target || 0) > 0
                     ? `Target ${matchData.score.target} runs — Next innings starting soon`
                     : "Innings complete — Next innings starting soon"}
@@ -1489,21 +1494,21 @@ export default function MatchDetailAdminView({
 
           {/* ══════════ COMPLETED MATCH RESULT & REPORT REDIRECTION BANNER ══════════ */}
           {isCompleted && (
-            <div className="bg-emerald-50 border border-emerald-300 rounded-sm p-3 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-                  <Trophy size={18} className="text-yellow-300" />
+            <div className="bg-white border border-emerald-200 border-t-[3px] border-t-emerald-600 rounded-xl p-3.5 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <Trophy size={18} className="text-amber-300" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs sm:text-sm font-black text-emerald-950 uppercase tracking-tight">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs sm:text-sm font-extrabold text-slate-900 uppercase tracking-tight">
                       Match Completed • Winner: {winner || "Result Declared"}
                     </span>
-                    <span className="bg-emerald-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
+                    <span className="bg-emerald-100 text-emerald-800 text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
                       Settled
                     </span>
                   </div>
-                  <p className="text-[11px] text-emerald-800 font-medium">
+                  <p className="text-[11px] text-slate-500 font-medium">
                     All bets have been settled and profit/loss redirected to your Daily Report and Final Sheet.
                   </p>
                 </div>
@@ -1512,13 +1517,13 @@ export default function MatchDetailAdminView({
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   onClick={() => router.push(`/${role}/reports?tab=Daily Report`)}
-                  className="bg-[#00a884] hover:bg-[#008f70] active:scale-95 text-white text-xs font-bold px-3 py-1.5 rounded-xs shadow-xs transition-all flex items-center gap-1 cursor-pointer"
+                  className="bg-[#0e7490] hover:bg-[#155e75] active:scale-95 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-xs transition-all flex items-center gap-1 cursor-pointer"
                 >
                   <span>📊 Daily Report</span>
                 </button>
                 <button
                   onClick={() => router.push(`/${role}/reports?tab=Final Sheet`)}
-                  className="bg-[#1c3246] hover:bg-[#142433] active:scale-95 text-white text-xs font-bold px-3 py-1.5 rounded-xs shadow-xs transition-all flex items-center gap-1 cursor-pointer"
+                  className="bg-[#0f172a] hover:bg-slate-800 active:scale-95 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-xs transition-all flex items-center gap-1 cursor-pointer"
                 >
                   <span>📑 Final Sheet</span>
                 </button>
@@ -1528,110 +1533,113 @@ export default function MatchDetailAdminView({
 
           {/* ══════════ SECTION 1: MATCH ODDS MARKET ══════════ */}
           {(isShowAll || selectedMarketType === "Match Odds") && (
-            <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden">
-              <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-3">
-                <div className="flex items-center gap-2">
-                  <div className={`w-5 h-5 ${isCompleted ? 'bg-purple-600' : 'bg-[#00c766] animate-pulse'} rounded-full flex items-center justify-center shrink-0 shadow-sm`}>
-                    <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
+            <div className="bg-white rounded-xl shadow-[0_1px_3px_rgba(15,23,42,0.06)] border border-slate-200 border-t-[3px] border-t-[#0e7490] overflow-hidden">
+              <div className="bg-white text-slate-900 px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-slate-200">
+                <div className="flex flex-col min-w-0">
+                  <div className="flex items-center gap-1.5 text-[13px] sm:text-sm font-extrabold text-slate-900 tracking-tight truncate">
+                    <span>{matchName} - Match Odds</span>
                   </div>
-                  <span className="text-[13px] font-black uppercase tracking-wider flex items-center gap-1.5">
+                  <div className="flex items-center gap-2 mt-0.5">
                     {isCompleted ? (
-                      <span className="flex items-center gap-1.5 text-white">
-                        <span>{matchName} - Match Odds</span>
-                        <span className="text-pink-300 font-extrabold">SUSPENDED</span>
-                        <Lock size={13} className="text-white inline" />
+                      <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wide text-slate-500">
+                        CLOSED <Lock size={11} className="text-slate-500" />
+                      </span>
+                    ) : isSuspended ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wide text-[#dc2626]">
+                        SUSPENDED <Lock size={11} className="text-[#dc2626]" />
                       </span>
                     ) : (
-                      <>
-                        MATCH ODDS <span className="text-white/80 font-bold ml-1 text-[11px]">(MaxBet: 5M)</span>
-                        <Info size={14} className="text-white/70 ml-1 inline cursor-pointer" />
-                      </>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide text-[#be185d]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#be185d] animate-pulse" />
+                        OPEN
+                      </span>
                     )}
-                  </span>
+                    <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-md inline-flex items-center gap-1">
+                      Max: 5M <Info size={10} className="text-slate-400" />
+                    </span>
+                  </div>
                 </div>
                 {!isCompleted ? (
-                  <div className="flex items-center gap-6 text-[11px] font-black tracking-widest uppercase">
-                    <div className="w-14 text-center border-b-2 border-[#bbd9f9]">BACK</div>
-                    <div className="w-14 text-center border-b-2 border-[#f8c9d4]">LAY</div>
+                  <div className="flex items-center gap-0 shrink-0 w-32 text-[10px] font-extrabold tracking-widest uppercase text-slate-500">
+                    <div className="flex-1 text-center py-1 rounded-tl-md bg-sky-50 border-b-2 border-sky-300 text-sky-900">BACK</div>
+                    <div className="flex-1 text-center py-1 rounded-tr-md bg-rose-50 border-b-2 border-rose-300 text-rose-900">LAY</div>
                   </div>
                 ) : (
-                  <div className="text-[11px] font-black tracking-widest uppercase text-emerald-200">
+                  <span className="text-[10px] font-black tracking-widest uppercase text-slate-500 bg-slate-100 px-2 py-1 rounded-md shrink-0">
                     CLOSED
-                  </div>
+                  </span>
                 )}
               </div>
 
-              {/* Completed Match Subheader matching bpexch.org */}
-              {isCompleted && (
-                <div className="bg-[#f0f2f5] text-[#333333] text-[12px] font-bold px-3 py-1.5 flex items-center justify-between border-b border-gray-200">
-                  <span>{matchDateFormatted}</span>
-                  <span>Elapsed: {elapsedFormatted}</span>
-                </div>
-              )}
+              {/* Date / Elapsed sub-bar (reference-inspired) */}
+              <div className="bg-slate-50 text-slate-600 text-[11px] font-semibold px-3.5 py-1.5 flex items-center justify-between border-b border-slate-200 tabular-nums">
+                <span>{matchDateFormatted}</span>
+                <span>Elapsed: <span className="font-bold text-slate-800">{elapsedFormatted}</span></span>
+              </div>
 
               {/* Runners List with Net Parent Profit/Loss in Bold Green/Red under each Team */}
-              <div className="relative flex flex-col divide-y divide-gray-100">
+              <div className="relative flex flex-col divide-y divide-slate-100">
                 {isSuspended && !isCompleted && (
-                  <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] z-10 flex items-center justify-center">
-                    <div className="bg-[#1c3246] text-white px-6 py-2 rounded-full font-black text-xs tracking-widest shadow-2xl animate-pulse">
+                  <div className="absolute inset-0 bg-white/70 backdrop-blur-[1px] z-10 flex items-center justify-center">
+                    <div className="bg-[#0f172a] text-white px-5 py-1.5 rounded-full font-black text-[11px] tracking-widest shadow-lg">
                       MARKET SUSPENDED
                     </div>
                   </div>
                 )}
 
                 {/* Team A */}
-                <div className={`flex items-stretch border-b border-gray-100 last:border-0 transition-colors ${isCompleted && isRunnerWinner(teamA) ? 'bg-[#bef264]' : 'bg-white hover:bg-gray-50'}`}>
-                  <div className={`flex-1 flex flex-col justify-center px-3 py-2.5 ${isCompleted && isRunnerWinner(teamA) ? 'bg-[#bef264]' : ''}`}>
+                <div className={`flex items-stretch transition-colors ${isCompleted && isRunnerWinner(teamA) ? 'bg-lime-100 border-l-4 border-l-lime-600' : 'bg-white hover:bg-slate-50/80'}`}>
+                  <div className={`flex-1 flex flex-col justify-center px-3.5 py-2.5 min-w-0`}>
                     <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-[#1c3246] text-[13px] leading-tight">{teamA}</span>
+                      <span className="font-bold text-slate-900 text-[13px] sm:text-sm leading-tight truncate">{teamA}</span>
                     </div>
                     {renderRunnerExposure(teamA, 'match_odds')}
                   </div>
                   {isCompleted ? (
                     <div className="flex w-32 shrink-0">
-                      <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#dcecfd] border-r border-white/40">
+                      <div className="flex-1 flex flex-col items-center justify-center py-2.5 bg-[#e6f1fe] border-r border-white">
                       </div>
-                      <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#fbe2e8]">
+                      <div className="flex-1 flex flex-col items-center justify-center py-2.5 bg-[#fcedf1]">
                       </div>
                     </div>
                   ) : (
                     <div className="flex w-32 shrink-0">
-                      <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#bbd9f9] border-r border-white/40">
-                        <span className="text-[15px] font-black leading-none text-[#1c3246]">{runnerOddsA.back}</span>
-                        <span className="text-[9px] font-bold mt-1 text-gray-500">{runnerOddsA.backVol}</span>
+                      <div className="flex-1 flex flex-col items-center justify-center py-2.5 bg-[#d8ecfe] border-r border-white">
+                        <span className="text-[15px] font-extrabold leading-none text-slate-900 tabular-nums">{runnerOddsA.back}</span>
+                        <span className="text-[10px] font-semibold mt-1 text-slate-600 tabular-nums">{runnerOddsA.backVol}</span>
                       </div>
-                      <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#f8c9d4]">
-                        <span className="text-[15px] font-black leading-none text-[#1c3246]">{runnerOddsA.lay}</span>
-                        <span className="text-[9px] font-bold mt-1 text-gray-500">{runnerOddsA.layVol}</span>
+                      <div className="flex-1 flex flex-col items-center justify-center py-2.5 bg-[#fce0e7]">
+                        <span className="text-[15px] font-extrabold leading-none text-slate-900 tabular-nums">{runnerOddsA.lay}</span>
+                        <span className="text-[10px] font-semibold mt-1 text-slate-600 tabular-nums">{runnerOddsA.layVol}</span>
                       </div>
                     </div>
                   )}
                 </div>
 
                 {/* Team B */}
-                <div className={`flex items-stretch border-b border-gray-100 last:border-0 transition-colors ${isCompleted && isRunnerWinner(teamB) ? 'bg-[#bef264]' : 'bg-white hover:bg-gray-50'}`}>
-                  <div className={`flex-1 flex flex-col justify-center px-3 py-2.5 ${isCompleted && isRunnerWinner(teamB) ? 'bg-[#bef264]' : ''}`}>
+                <div className={`flex items-stretch transition-colors ${isCompleted && isRunnerWinner(teamB) ? 'bg-lime-100 border-l-4 border-l-lime-600' : 'bg-white hover:bg-slate-50/80'}`}>
+                  <div className={`flex-1 flex flex-col justify-center px-3.5 py-2.5 min-w-0`}>
                     <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-[#1c3246] text-[13px] leading-tight">{teamB}</span>
+                      <span className="font-bold text-slate-900 text-[13px] sm:text-sm leading-tight truncate">{teamB}</span>
                     </div>
                     {renderRunnerExposure(teamB, 'match_odds')}
                   </div>
                   {isCompleted ? (
                     <div className="flex w-32 shrink-0">
-                      <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#dcecfd] border-r border-white/40">
+                      <div className="flex-1 flex flex-col items-center justify-center py-2.5 bg-[#e6f1fe] border-r border-white">
                       </div>
-                      <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#fbe2e8]">
+                      <div className="flex-1 flex flex-col items-center justify-center py-2.5 bg-[#fcedf1]">
                       </div>
                     </div>
                   ) : (
                     <div className="flex w-32 shrink-0">
-                      <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#bbd9f9] border-r border-white/40">
-                        <span className="text-[15px] font-black leading-none text-[#1c3246]">{runnerOddsB.back}</span>
-                        <span className="text-[9px] font-bold mt-1 text-gray-500">{runnerOddsB.backVol}</span>
+                      <div className="flex-1 flex flex-col items-center justify-center py-2.5 bg-[#d8ecfe] border-r border-white">
+                        <span className="text-[15px] font-extrabold leading-none text-slate-900 tabular-nums">{runnerOddsB.back}</span>
+                        <span className="text-[10px] font-semibold mt-1 text-slate-600 tabular-nums">{runnerOddsB.backVol}</span>
                       </div>
-                      <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#f8c9d4]">
-                        <span className="text-[15px] font-black leading-none text-[#1c3246]">{runnerOddsB.lay}</span>
-                        <span className="text-[9px] font-bold mt-1 text-gray-500">{runnerOddsB.layVol}</span>
+                      <div className="flex-1 flex flex-col items-center justify-center py-2.5 bg-[#fce0e7]">
+                        <span className="text-[15px] font-extrabold leading-none text-slate-900 tabular-nums">{runnerOddsB.lay}</span>
+                        <span className="text-[10px] font-semibold mt-1 text-slate-600 tabular-nums">{runnerOddsB.layVol}</span>
                       </div>
                     </div>
                   )}
@@ -1640,26 +1648,26 @@ export default function MatchDetailAdminView({
 
               {/* Parent Declare Match Winner Bar */}
               {!isCompleted && (
-                <div className="bg-[#f0f4f8] px-3 py-2 flex flex-wrap items-center justify-between gap-2 border-t border-gray-200">
-                  <span className="flex items-center gap-1.5 text-xs font-black text-gray-700">
-                    <Trophy size={13} className="text-amber-500" /> Settle Match Winner:
+                <div className="bg-slate-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200">
+                  <span className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-700 uppercase tracking-wide">
+                    <Trophy size={13} className="text-amber-500" /> Settle Match Winner
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       onClick={() => handleDeclareWinner(teamA)}
-                      className="bg-[#2980b9] hover:bg-[#1f618d] text-white px-2.5 py-1 rounded text-[11px] font-bold uppercase transition-colors cursor-pointer shadow-xs"
+                      className="bg-[#0f172a] hover:bg-slate-800 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase transition-colors cursor-pointer"
                     >
                       {teamA}
                     </button>
                     <button
                       onClick={() => handleDeclareWinner(teamB)}
-                      className="bg-[#2980b9] hover:bg-[#1f618d] text-white px-2.5 py-1 rounded text-[11px] font-bold uppercase transition-colors cursor-pointer shadow-xs"
+                      className="bg-[#0f172a] hover:bg-slate-800 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase transition-colors cursor-pointer"
                     >
                       {teamB}
                     </button>
                     <button
                       onClick={() => handleDeclareWinner("REFUND")}
-                      className="bg-gray-600 hover:bg-gray-500 text-white px-2 py-1 rounded text-[11px] font-bold uppercase transition-colors cursor-pointer shadow-xs"
+                      className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase transition-colors cursor-pointer"
                     >
                       Refund
                     </button>
@@ -1671,105 +1679,108 @@ export default function MatchDetailAdminView({
 
           {/* ══════════ SECTION 2: BOOKMAKERS MARKET ══════════ */}
           {(isShowAll || selectedMarketType === "Bookmaker") && (
-            <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden">
-              <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-3">
-                <div className="flex items-center gap-2">
-                  <div className={`w-5 h-5 ${isCompleted ? 'bg-purple-600' : 'bg-[#00c766] animate-pulse'} rounded-full flex items-center justify-center shrink-0 shadow-sm`}>
-                    <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
+            <div className="bg-white rounded-xl shadow-[0_1px_3px_rgba(15,23,42,0.06)] border border-slate-200 border-t-[3px] border-t-[#0e7490] overflow-hidden">
+              <div className="bg-white text-slate-900 px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-slate-200">
+                <div className="flex flex-col min-w-0">
+                  <div className="flex items-center gap-1.5 text-[13px] sm:text-sm font-extrabold text-slate-900 tracking-tight truncate">
+                    <span>{matchName} - Bookmaker</span>
                   </div>
-                  <span className="text-[13px] font-black uppercase tracking-wider flex items-center gap-1.5">
+                  <div className="flex items-center gap-2 mt-0.5">
                     {isCompleted ? (
-                      <span className="flex items-center gap-1.5 text-white">
-                        <span>{matchName} - Bookmaker</span>
-                        <span className="text-pink-300 font-extrabold">SUSPENDED</span>
-                        <Lock size={13} className="text-white inline" />
+                      <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wide text-slate-500">
+                        CLOSED <Lock size={11} className="text-slate-500" />
+                      </span>
+                    ) : isBookmakerSuspended ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wide text-[#dc2626]">
+                        SUSPENDED <Lock size={11} className="text-[#dc2626]" />
                       </span>
                     ) : (
-                      <>
-                        BOOKMAKER <span className="text-white/80 font-bold ml-1 text-[11px]">(MaxBet: 1M)</span>
-                        <Info size={14} className="text-white/70 ml-1 inline cursor-pointer" />
-                      </>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide text-[#be185d]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#be185d] animate-pulse" />
+                        OPEN
+                      </span>
                     )}
-                  </span>
+                    <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-md inline-flex items-center gap-1">
+                      Max: 1M <Info size={10} className="text-slate-400" />
+                    </span>
+                  </div>
                 </div>
                 {!isCompleted ? (
-                  <div className="flex items-center gap-6 text-[11px] font-black tracking-widest uppercase">
-                    <div className="w-14 text-center border-b-2 border-[#bbd9f9]">BACK</div>
-                    <div className="w-14 text-center border-b-2 border-[#f8c9d4]">LAY</div>
+                  <div className="flex items-center gap-0 shrink-0 w-32 text-[10px] font-extrabold tracking-widest uppercase text-slate-500">
+                    <div className="flex-1 text-center py-1 rounded-tl-md bg-sky-50 border-b-2 border-sky-300 text-sky-900">BACK</div>
+                    <div className="flex-1 text-center py-1 rounded-tr-md bg-rose-50 border-b-2 border-rose-300 text-rose-900">LAY</div>
                   </div>
                 ) : (
-                  <div className="text-[11px] font-black tracking-widest uppercase text-emerald-200">
+                  <span className="text-[10px] font-black tracking-widest uppercase text-slate-500 bg-slate-100 px-2 py-1 rounded-md shrink-0">
                     CLOSED
-                  </div>
+                  </span>
                 )}
               </div>
 
-              {/* Completed Match Subheader matching bpexch.org */}
-              {isCompleted && (
-                <div className="bg-[#f0f2f5] text-[#333333] text-[12px] font-bold px-3 py-1.5 flex items-center justify-between border-b border-gray-200">
-                  <span>{matchDateFormatted}</span>
-                  <span>Elapsed: {elapsedFormatted}</span>
-                </div>
-              )}
+              {/* Date / Elapsed sub-bar (reference-inspired) */}
+              <div className="bg-slate-50 text-slate-600 text-[11px] font-semibold px-3.5 py-1.5 flex items-center justify-between border-b border-slate-200 tabular-nums">
+                <span>{matchDateFormatted}</span>
+                <span>Elapsed: <span className="font-bold text-slate-800">{elapsedFormatted}</span></span>
+              </div>
 
-              <div className="relative flex flex-col divide-y divide-gray-100">
+              <div className="relative flex flex-col divide-y divide-slate-100">
                 {isBookmakerSuspended && !isCompleted && (
-                  <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] z-10 flex items-center justify-center">
-                    <div className="bg-[#1c3246] text-white px-6 py-2 rounded-full font-black text-xs tracking-widest shadow-2xl animate-pulse">
+                  <div className="absolute inset-0 bg-white/70 backdrop-blur-[1px] z-10 flex items-center justify-center">
+                    <div className="bg-[#0f172a] text-white px-5 py-1.5 rounded-full font-black text-[11px] tracking-widest shadow-lg">
                       MARKET SUSPENDED
                     </div>
                   </div>
                 )}
 
                 {/* Team A Bookmaker */}
-                <div className={`flex items-stretch border-b border-gray-100 last:border-0 transition-colors ${isCompleted && isRunnerWinner(teamA) ? 'bg-[#bef264]' : 'bg-white hover:bg-gray-50'}`}>
-                  <div className={`flex-1 flex flex-col justify-center px-3 py-2.5 ${isCompleted && isRunnerWinner(teamA) ? 'bg-[#bef264]' : ''}`}>
+                <div className={`flex items-stretch transition-colors ${isCompleted && isRunnerWinner(teamA) ? 'bg-lime-100 border-l-4 border-l-lime-600' : 'bg-white hover:bg-slate-50/80'}`}>
+                  <div className={`flex-1 flex flex-col justify-center px-3.5 py-2.5 min-w-0`}>
                     <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-[#1c3246] text-[13px] leading-tight">{teamA}</span>
+                      <span className="font-bold text-slate-900 text-[13px] sm:text-sm leading-tight truncate">{teamA}</span>
                     </div>
                     {renderRunnerExposure(`${teamA}_bm`, 'bookmaker')}
                   </div>
                   {isCompleted ? (
                     <div className="flex w-32 shrink-0">
-                      <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#dcecfd] border-r border-white/40">
+                      <div className="flex-1 flex flex-col items-center justify-center py-2.5 bg-[#e6f1fe] border-r border-white">
                       </div>
-                      <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#fbe2e8]">
+                      <div className="flex-1 flex flex-col items-center justify-center py-2.5 bg-[#fcedf1]">
                       </div>
                     </div>
                   ) : (
                     <div className="flex w-32 shrink-0">
-                      <div className={`flex-1 flex flex-col items-center justify-center py-2 border-r border-white/40 ${bmBackOddsA ? 'bg-[#bbd9f9]' : 'bg-[#bbd9f9]/40'}`}>
-                        {bmBackOddsA && <span className="text-[15px] font-black leading-none text-[#1c3246]">{bmBackOddsA}</span>}
+                      <div className={`flex-1 flex flex-col items-center justify-center py-2.5 border-r border-white ${bmBackOddsA ? 'bg-[#d8ecfe]' : 'bg-[#d8ecfe]/40'}`}>
+                        {bmBackOddsA && <span className="text-[15px] font-extrabold leading-none text-slate-900 tabular-nums">{bmBackOddsA}</span>}
                       </div>
-                      <div className={`flex-1 flex flex-col items-center justify-center py-2 ${bmLayOddsA ? 'bg-[#f8c9d4]' : 'bg-[#f8c9d4]/40'}`}>
-                        {bmLayOddsA && <span className="text-[15px] font-black leading-none text-[#1c3246]">{bmLayOddsA}</span>}
+                      <div className={`flex-1 flex flex-col items-center justify-center py-2.5 ${bmLayOddsA ? 'bg-[#fce0e7]' : 'bg-[#fce0e7]/40'}`}>
+                        {bmLayOddsA && <span className="text-[15px] font-extrabold leading-none text-slate-900 tabular-nums">{bmLayOddsA}</span>}
                       </div>
                     </div>
                   )}
                 </div>
 
                 {/* Team B Bookmaker */}
-                <div className={`flex items-stretch border-b border-gray-100 last:border-0 transition-colors ${isCompleted && isRunnerWinner(teamB) ? 'bg-[#bef264]' : 'bg-white hover:bg-gray-50'}`}>
-                  <div className={`flex-1 flex flex-col justify-center px-3 py-2.5 ${isCompleted && isRunnerWinner(teamB) ? 'bg-[#bef264]' : ''}`}>
+                <div className={`flex items-stretch transition-colors ${isCompleted && isRunnerWinner(teamB) ? 'bg-lime-100 border-l-4 border-l-lime-600' : 'bg-white hover:bg-slate-50/80'}`}>
+                  <div className={`flex-1 flex flex-col justify-center px-3.5 py-2.5 min-w-0`}>
                     <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-[#1c3246] text-[13px] leading-tight">{teamB}</span>
+                      <span className="font-bold text-slate-900 text-[13px] sm:text-sm leading-tight truncate">{teamB}</span>
                     </div>
                     {renderRunnerExposure(`${teamB}_bm`, 'bookmaker')}
                   </div>
                   {isCompleted ? (
                     <div className="flex w-32 shrink-0">
-                      <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#dcecfd] border-r border-white/40">
+                      <div className="flex-1 flex flex-col items-center justify-center py-2.5 bg-[#e6f1fe] border-r border-white">
                       </div>
-                      <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#fbe2e8]">
+                      <div className="flex-1 flex flex-col items-center justify-center py-2.5 bg-[#fcedf1]">
                       </div>
                     </div>
                   ) : (
                     <div className="flex w-32 shrink-0">
-                      <div className={`flex-1 flex flex-col items-center justify-center py-2 border-r border-white/40 ${bmBackOddsB ? 'bg-[#bbd9f9]' : 'bg-[#bbd9f9]/40'}`}>
-                        {bmBackOddsB && <span className="text-[15px] font-black leading-none text-[#1c3246]">{bmBackOddsB}</span>}
+                      <div className={`flex-1 flex flex-col items-center justify-center py-2.5 border-r border-white ${bmBackOddsB ? 'bg-[#d8ecfe]' : 'bg-[#d8ecfe]/40'}`}>
+                        {bmBackOddsB && <span className="text-[15px] font-extrabold leading-none text-slate-900 tabular-nums">{bmBackOddsB}</span>}
                       </div>
-                      <div className={`flex-1 flex flex-col items-center justify-center py-2 ${bmLayOddsB ? 'bg-[#f8c9d4]' : 'bg-[#f8c9d4]/40'}`}>
-                        {bmLayOddsB && <span className="text-[15px] font-black leading-none text-[#1c3246]">{bmLayOddsB}</span>}
+                      <div className={`flex-1 flex flex-col items-center justify-center py-2.5 ${bmLayOddsB ? 'bg-[#fce0e7]' : 'bg-[#fce0e7]/40'}`}>
+                        {bmLayOddsB && <span className="text-[15px] font-extrabold leading-none text-slate-900 tabular-nums">{bmLayOddsB}</span>}
                       </div>
                     </div>
                   )}
@@ -1780,20 +1791,20 @@ export default function MatchDetailAdminView({
 
           {/* ══════════ SECTION 3: TOSS MARKET (Auto-removed when toss is settled) ══════════ */}
           {isTossVisible && (isShowAll || selectedMarketType === "Toss") && (
-            <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden mb-2 animate-in fade-in duration-300">
+            <div className="bg-white rounded-xl shadow-[0_1px_3px_rgba(15,23,42,0.06)] border border-slate-200 border-t-[3px] border-t-[#0e7490] overflow-hidden animate-in fade-in duration-300">
               {/* Live Toss Settlement Banner with Auto-Removal Countdown */}
               {tossLiveNotification && (
-                <div className="bg-gradient-to-r from-emerald-600 via-emerald-700 to-teal-800 text-white p-3.5 flex items-center justify-between border-b border-emerald-400/30">
+                <div className="bg-gradient-to-r from-[#0e7490] via-[#155e75] to-[#0f172a] text-white p-3.5 flex items-center justify-between border-b border-cyan-400/30">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
-                      <Trophy size={18} className="text-yellow-300 animate-bounce" />
+                    <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center shrink-0">
+                      <Trophy size={17} className="text-amber-300 animate-bounce" />
                     </div>
                     <div>
-                      <div className="text-xs font-black uppercase tracking-wider flex items-center gap-1.5">
+                      <div className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5">
                         <span>Toss Result Declared:</span>
-                        <span className="text-yellow-300 font-black">{tossLiveNotification.winner}</span>
+                        <span className="text-amber-300 font-black">{tossLiveNotification.winner}</span>
                       </div>
-                      <div className="text-[11px] text-emerald-100 font-medium">
+                      <div className="text-[11px] text-cyan-100 font-medium">
                         Toss settled! Market will auto-hide in {tossHideCountdown || 20} min
                       </div>
                     </div>
@@ -1804,56 +1815,67 @@ export default function MatchDetailAdminView({
                       setTossLiveNotification(null);
                       if (selectedMarketType === 'Toss') setSelectedMarketType('ALL');
                     }}
-                    className="bg-white/20 hover:bg-white/30 text-white text-[10px] font-black uppercase px-2.5 py-1 rounded transition-colors cursor-pointer shrink-0"
+                    className="bg-white/15 hover:bg-white/25 text-white text-[10px] font-bold uppercase px-2.5 py-1 rounded-lg transition-colors cursor-pointer shrink-0"
                   >
                     Hide Now
                   </button>
                 </div>
               )}
-              <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-3">
-                <div className="flex items-center gap-2">
-                  <div className={`w-5 h-5 ${isTossClosed ? 'bg-purple-600' : 'bg-[#00c766] animate-pulse'} rounded-full flex items-center justify-center shrink-0 shadow-sm`}>
-                    <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
-                  </div>
-                  <span className="text-[13px] font-black uppercase tracking-wider flex items-center gap-1.5">
-                    TOSS MARKET <span className="text-white/80 font-bold ml-1 text-[11px]">(MaxBet: 2M)</span>
-                    <Info size={14} className="text-white/70 ml-1 inline cursor-pointer" />
+              <div className="bg-white text-slate-900 px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-slate-200">
+                <div className="flex flex-col min-w-0">
+                  <span className="text-[13px] sm:text-sm font-extrabold text-slate-900 tracking-tight truncate">
+                    {matchName} - Toss Market
                   </span>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    {isTossClosed ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wide text-slate-500">
+                        CLOSED <Lock size={11} />
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide text-[#be185d]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#be185d] animate-pulse" />
+                        OPEN
+                      </span>
+                    )}
+                    <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-md inline-flex items-center gap-1">
+                      Max: 2M <Info size={10} className="text-slate-400" />
+                    </span>
+                  </div>
                 </div>
                 {!isTossClosed ? (
-                  <div className="flex items-center gap-6 text-[11px] font-black tracking-widest uppercase">
-                    <div className="w-14 text-center border-b-2 border-[#bbd9f9]">BACK</div>
-                    <div className="w-14 text-center border-b-2 border-[#f8c9d4]">LAY</div>
+                  <div className="flex items-center gap-0 shrink-0 w-32 text-[10px] font-extrabold tracking-widest uppercase text-slate-500">
+                    <div className="flex-1 text-center py-1 rounded-tl-md bg-sky-50 border-b-2 border-sky-300 text-sky-900">BACK</div>
+                    <div className="flex-1 text-center py-1 rounded-tr-md bg-rose-50 border-b-2 border-rose-300 text-rose-900">LAY</div>
                   </div>
                 ) : (
-                  <div className="text-[11px] font-black tracking-widest uppercase text-emerald-200">
+                  <span className="text-[10px] font-black tracking-widest uppercase text-slate-500 bg-slate-100 px-2 py-1 rounded-md shrink-0">
                     CLOSED
-                  </div>
+                  </span>
                 )}
               </div>
 
               {/* Admin Quick Declare Toss Winner Bar */}
               {!matchData?.tossWinner && (
-                <div className="bg-[#1b2a38] text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-gray-200">
-                  <span className="flex items-center gap-1.5 text-yellow-400 text-xs font-black">
-                    <Trophy size={14} /> Admin Declare Toss Winner:
+                <div className="bg-[#0f172a] text-white px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200">
+                  <span className="flex items-center gap-1.5 text-amber-300 text-[11px] font-bold uppercase tracking-wide">
+                    <Trophy size={13} /> Declare Toss Winner
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       onClick={() => handleDeclareTossWinner(teamA)}
-                      className="bg-[#009866] hover:bg-[#007f55] text-white px-2.5 py-1 rounded text-[11px] font-black uppercase shadow-sm cursor-pointer"
+                      className="bg-[#0e7490] hover:bg-[#155e75] text-white px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase cursor-pointer"
                     >
                       {teamA}
                     </button>
                     <button
                       onClick={() => handleDeclareTossWinner(teamB)}
-                      className="bg-[#009866] hover:bg-[#007f55] text-white px-2.5 py-1 rounded text-[11px] font-black uppercase shadow-sm cursor-pointer"
+                      className="bg-[#0e7490] hover:bg-[#155e75] text-white px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase cursor-pointer"
                     >
                       {teamB}
                     </button>
                     <button
                       onClick={() => handleDeclareTossWinner('REFUND')}
-                      className="bg-gray-600 hover:bg-gray-500 text-white px-2 py-1 rounded text-[11px] font-black uppercase shadow-sm cursor-pointer"
+                      className="bg-slate-600 hover:bg-slate-500 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase cursor-pointer"
                     >
                       Refund
                     </button>
@@ -1863,40 +1885,40 @@ export default function MatchDetailAdminView({
 
               {/* Toss Settled Banner — shows countdown to auto-hide */}
               {matchData?.tossWinner ? (
-                <div className="bg-[#ecfdf5] border-b border-emerald-200 px-4 py-3 flex items-center justify-between">
+                <div className="bg-emerald-50 border-b border-emerald-200 px-3.5 py-2.5 flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Trophy size={16} className="text-[#009866]" />
-                    <span className="text-xs font-black text-[#065f46] uppercase">
+                    <Trophy size={15} className="text-[#047857]" />
+                    <span className="text-xs font-extrabold text-emerald-900 uppercase">
                       Toss Winner: {matchData.tossWinner}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
                     {tossHideCountdown !== null && (
-                      <span className="text-[9px] font-bold text-gray-500">
+                      <span className="text-[10px] font-semibold text-slate-500">
                         Auto-hide in {tossHideCountdown}m
                       </span>
                     )}
-                    <span className="bg-[#009866] text-white text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase">
+                    <span className="bg-emerald-600 text-white text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase">
                       Settled
                     </span>
                   </div>
                 </div>
               ) : isTossClosed ? (
-                <div className="bg-[#f0f2f5] border-b border-gray-200 px-4 py-2.5 flex items-center justify-between text-[#333333] text-[12px] font-bold">
-                  <div className="flex items-center gap-1.5 text-gray-700">
-                    <Lock size={13} className="text-gray-500" />
+                <div className="bg-slate-50 border-b border-slate-200 px-3.5 py-2 flex items-center justify-between text-slate-700 text-[11px] font-bold">
+                  <div className="flex items-center gap-1.5">
+                    <Lock size={12} className="text-slate-500" />
                     <span>TOSS COMPLETED (Match in-play, declare winner above)</span>
                   </div>
-                  <span className="bg-gray-200 text-gray-700 text-[10px] font-black px-2 py-0.5 rounded uppercase">
+                  <span className="bg-slate-200 text-slate-700 text-[10px] font-black px-2 py-0.5 rounded-md uppercase">
                     Closed
                   </span>
                 </div>
               ) : null}
 
-              <div className="relative flex flex-col divide-y divide-gray-100">
+              <div className="relative flex flex-col divide-y divide-slate-100">
                 {isTossSuspended && !isTossClosed && (
-                  <div className="absolute inset-0 bg-white/70 backdrop-blur-[1px] z-10 flex items-center justify-center">
-                    <div className="bg-[#1c3246] text-white px-6 py-2 rounded-full font-black text-xs tracking-widest shadow-2xl animate-pulse">
+                  <div className="absolute inset-0 bg-white/75 backdrop-blur-[1px] z-10 flex items-center justify-center">
+                    <div className="bg-[#0f172a] text-white px-5 py-1.5 rounded-full font-black text-[11px] tracking-widest shadow-lg">
                       TOSS MARKET SUSPENDED
                     </div>
                   </div>
@@ -1913,16 +1935,16 @@ export default function MatchDetailAdminView({
                   return (
                     <div 
                       key={ridx} 
-                      className={`flex items-stretch border-b border-gray-100 last:border-0 transition-colors ${
-                        isTossWinner ? 'bg-[#bef264]' : 'bg-white hover:bg-gray-50'
+                      className={`flex items-stretch transition-colors ${
+                        isTossWinner ? 'bg-lime-100 border-l-4 border-l-lime-600' : 'bg-white hover:bg-slate-50/80'
                       }`}
                     >
-                      <div className={`flex-1 flex flex-col justify-center px-3 py-2.5 ${isTossWinner ? 'bg-[#bef264]' : ''}`}>
-                        <div className="font-bold text-[#1c3246] text-[13px] leading-tight flex items-center gap-1.5">
+                      <div className="flex-1 flex flex-col justify-center px-3.5 py-2.5 min-w-0">
+                        <div className="font-bold text-slate-900 text-[13px] leading-tight flex flex-wrap items-center gap-1.5">
                           <span>{runner.name}</span>
                           {isTossWinner && (
-                            <span className="bg-emerald-700 text-white text-[9px] font-black px-1.5 py-0.2 rounded uppercase flex items-center gap-1">
-                              <Trophy size={10} className="text-yellow-300" /> Winner
+                            <span className="bg-emerald-700 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase flex items-center gap-1">
+                              <Trophy size={9} className="text-amber-300" /> Winner
                             </span>
                           )}
                         </div>
@@ -1930,18 +1952,18 @@ export default function MatchDetailAdminView({
                       </div>
                       {isTossClosed ? (
                         <div className="flex w-32 shrink-0">
-                          <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#dcecfd] border-r border-white/40 min-h-[46px]"></div>
-                          <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#fbe2e8] min-h-[46px]"></div>
+                          <div className="flex-1 flex flex-col items-center justify-center py-2.5 bg-[#e6f1fe] border-r border-white min-h-[46px]"></div>
+                          <div className="flex-1 flex flex-col items-center justify-center py-2.5 bg-[#fcedf1] min-h-[46px]"></div>
                         </div>
                       ) : (
                         <div className="flex w-32 shrink-0">
-                          <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#bbd9f9] border-r border-white/40 min-h-[46px]">
-                            <span className="text-[15px] font-black leading-none text-[#1c3246]">{runner.back}</span>
-                            <span className="text-[9px] font-bold mt-1 text-gray-500">{runner.backVol}</span>
+                          <div className="flex-1 flex flex-col items-center justify-center py-2.5 bg-[#d8ecfe] border-r border-white min-h-[46px]">
+                            <span className="text-[15px] font-extrabold leading-none text-slate-900 tabular-nums">{runner.back}</span>
+                            <span className="text-[10px] font-semibold mt-1 text-slate-600 tabular-nums">{runner.backVol}</span>
                           </div>
-                          <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#f8c9d4] min-h-[46px]">
-                            <span className="text-[15px] font-black leading-none text-[#1c3246]">{runner.lay}</span>
-                            <span className="text-[9px] font-bold mt-1 text-gray-500">{runner.layVol}</span>
+                          <div className="flex-1 flex flex-col items-center justify-center py-2.5 bg-[#fce0e7] min-h-[46px]">
+                            <span className="text-[15px] font-extrabold leading-none text-slate-900 tabular-nums">{runner.lay}</span>
+                            <span className="text-[10px] font-semibold mt-1 text-slate-600 tabular-nums">{runner.layVol}</span>
                           </div>
                         </div>
                       )}
@@ -1954,22 +1976,22 @@ export default function MatchDetailAdminView({
 
           {/* ══════════ SECTION 4: SCORECARD ══════════ */}
           {(isShowAll || selectedMarketType === "Score Card") && (
-            <div className="rounded-sm overflow-hidden border border-gray-200 shadow-sm bg-white">
-              <div className="bg-[#00a884] text-white px-3 py-2 flex items-center justify-between">
+            <div className="rounded-xl overflow-hidden border border-slate-200 border-t-[3px] border-t-[#0e7490] shadow-[0_1px_3px_rgba(15,23,42,0.06)] bg-white">
+              <div className="bg-[#0e7490] text-white px-3.5 py-2.5 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs sm:text-[13px] font-black uppercase tracking-wider">
+                  <span className="text-xs sm:text-[13px] font-extrabold uppercase tracking-wider">
                     Score Card
                   </span>
                   {isCompleted ? (
-                    <span className="bg-purple-900/80 text-white text-[10px] font-bold px-1.5 py-0.2 rounded uppercase">
+                    <span className="bg-slate-900/60 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">
                       Result Declared
                     </span>
                   ) : isLive ? (
-                    <span className="bg-[#00c766] text-white text-[10px] font-black px-1.5 py-0.2 rounded uppercase animate-pulse">
+                    <span className="bg-emerald-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase animate-pulse">
                       INPLAY
                     </span>
                   ) : (
-                    <span className="bg-white/20 text-white text-[10px] font-bold px-1.5 py-0.2 rounded uppercase">
+                    <span className="bg-white/20 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">
                       Scheduled
                     </span>
                   )}
@@ -1990,40 +2012,40 @@ export default function MatchDetailAdminView({
                       window.speechSynthesis.cancel();
                     }
                   }}
-                  className="text-white/90 hover:text-white transition-colors cursor-pointer p-0.5 flex items-center gap-1.5"
+                  className="bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer px-2 py-1 rounded-lg flex items-center gap-1.5"
                   title={soundEnabled ? "Mute commentary" : "Unmute commentary"}
                 >
-                  <span className={`text-[10px] font-black uppercase tracking-wider ${CALLOUT_TONE_CLASSES[displayedAdminCallout?.tone] || "text-[#00e676]"}`}>
+                  <span className={`text-[10px] font-black uppercase tracking-wider ${CALLOUT_TONE_CLASSES[displayedAdminCallout?.tone] || "text-cyan-100"}`}>
                     {displayedAdminCallout?.label || "BALL"}
                   </span>
-                  {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                  {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
                 </button>
               </div>
 
               {/* Scorecard Body */}
-              <div className="bg-[#0e1f2c] text-white p-3 flex flex-col gap-3">
-                <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+              <div className="bg-[#0f172a] text-white p-3.5 flex flex-col gap-3">
+                <div className="flex items-center justify-between border-b border-white/10 pb-3">
                   {/* Team A */}
                   <div className="flex flex-col">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] font-extrabold text-gray-400 uppercase tracking-wider truncate max-w-[110px]">
+                      <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider truncate max-w-[115px]">
                         {teamA}
                       </span>
                       {isLive && scoreData.isBattingA && (
-                        <span className="w-1.5 h-1.5 bg-[#00e676] rounded-full animate-ping" title="Batting" />
+                        <span className="w-1.5 h-1.5 bg-cyan-400 rounded-full animate-ping" title="Batting" />
                       )}
                     </div>
-                    <div className="text-xl sm:text-2xl font-black text-white font-mono tracking-tight">
+                    <div className="text-xl sm:text-2xl font-black text-white font-mono tabular-nums tracking-tight">
                       {scoreData.parsedA.runs}
-                      <span className="text-gray-400 text-base font-bold mx-0.5">/</span>
+                      <span className="text-slate-500 text-base font-bold mx-0.5">/</span>
                       {scoreData.parsedA.wickets}
                     </div>
                   </div>
 
                   {/* Overs */}
-                  <div className="flex flex-col items-center px-2">
-                    <span className="text-[9px] font-bold text-gray-400 uppercase">Overs</span>
-                    <span className="text-sm sm:text-base font-extrabold text-[#79c0ff] font-mono">
+                  <div className="flex flex-col items-center px-3 py-1 rounded-lg bg-white/5 border border-white/10">
+                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Overs</span>
+                    <span className="text-sm sm:text-base font-extrabold text-cyan-300 font-mono tabular-nums">
                       {scoreData.displayOvers}
                     </span>
                   </div>
@@ -2032,15 +2054,15 @@ export default function MatchDetailAdminView({
                   <div className="flex flex-col items-end">
                     <div className="flex items-center gap-1.5">
                       {isLive && scoreData.isBattingB && (
-                        <span className="w-1.5 h-1.5 bg-[#00e676] rounded-full animate-ping" title="Batting" />
+                        <span className="w-1.5 h-1.5 bg-cyan-400 rounded-full animate-ping" title="Batting" />
                       )}
-                      <span className="text-[11px] font-extrabold text-gray-400 uppercase tracking-wider truncate max-w-[110px]">
+                      <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider truncate max-w-[115px]">
                         {teamB}
                       </span>
                     </div>
-                    <div className="text-xl sm:text-2xl font-black text-white font-mono tracking-tight">
+                    <div className="text-xl sm:text-2xl font-black text-white font-mono tabular-nums tracking-tight">
                       {scoreData.parsedB.runs}
-                      <span className="text-gray-400 text-base font-bold mx-0.5">/</span>
+                      <span className="text-slate-500 text-base font-bold mx-0.5">/</span>
                       {scoreData.parsedB.wickets}
                     </div>
                   </div>
@@ -2048,32 +2070,32 @@ export default function MatchDetailAdminView({
 
                 {/* Granular Stats Cards: CRR, RRR, Target */}
                 <div className="grid grid-cols-3 gap-2">
-                  <div className="bg-[#1b2f42] p-1.5 rounded flex flex-col items-center justify-center border border-white/5 shadow-2xs">
-                    <span className="text-[9px] font-bold text-gray-400 uppercase">CRR</span>
-                    <span className="text-xs sm:text-[13px] font-black text-[#00e676] font-mono">
+                  <div className="bg-slate-800/80 p-2 rounded-lg flex flex-col items-center justify-center border border-white/5">
+                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">CRR</span>
+                    <span className="text-xs sm:text-[13px] font-black text-emerald-400 font-mono tabular-nums">
                       {scoreData.crr || "0.00"}
                     </span>
                   </div>
 
-                  <div className="bg-[#1b2f42] p-1.5 rounded flex flex-col items-center justify-center border border-white/5 shadow-2xs">
-                    <span className="text-[9px] font-bold text-gray-400 uppercase">RRR</span>
-                    <span className="text-xs sm:text-[13px] font-black text-amber-400 font-mono">
+                  <div className="bg-slate-800/80 p-2 rounded-lg flex flex-col items-center justify-center border border-white/5">
+                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">RRR</span>
+                    <span className="text-xs sm:text-[13px] font-black text-amber-400 font-mono tabular-nums">
                       {scoreData.rrr || "0.00"}
                     </span>
                   </div>
 
-                  <div className="bg-[#1b2f42] p-1.5 rounded flex flex-col items-center justify-center border border-white/5 shadow-2xs">
-                    <span className="text-[9px] font-bold text-gray-400 uppercase">Target</span>
-                    <span className="text-xs sm:text-[13px] font-black text-sky-400 font-mono">
+                  <div className="bg-slate-800/80 p-2 rounded-lg flex flex-col items-center justify-center border border-white/5">
+                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Target</span>
+                    <span className="text-xs sm:text-[13px] font-black text-cyan-300 font-mono tabular-nums">
                       {scoreData.target || "--"}
                     </span>
                   </div>
                 </div>
 
                 {/* This Over & Situation */}
-                <div className="flex items-center justify-between border-t border-white/10 pt-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5 text-xs">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[11px] font-bold text-gray-400">This Over:</span>
+                    <span className="text-[11px] font-bold text-slate-400">This Over:</span>
                     <div className="flex items-center gap-1">
                       {scoreData.thisOverList.length > 0 ? (
                         scoreData.thisOverList.map((ball, bidx) => (
@@ -2081,30 +2103,30 @@ export default function MatchDetailAdminView({
                             key={bidx}
                             className={`min-w-5 h-5 px-1.5 flex items-center justify-center rounded-full text-[10px] font-black ${
                               (ball === "W" || ball.endsWith("+W"))
-                                ? "bg-red-500 text-white"
+                                ? "bg-rose-500 text-white"
                                 : ["4", "6"].includes(ball)
-                                  ? "bg-[#00e676] text-gray-950"
+                                  ? "bg-emerald-400 text-slate-950"
                                   : ball.includes("Wd") || ball.includes("Nb")
                                     ? "bg-amber-500 text-white"
                                     : ball.includes("Lb") || ball.includes("B")
-                                      ? "bg-purple-600 text-white"
-                                      : "bg-[#253d52] text-gray-200"
+                                      ? "bg-indigo-500 text-white"
+                                      : "bg-slate-700 text-slate-100"
                             }`}
                           >
                             {ball}
                           </span>
                         ))
                       ) : (
-                        <span className="text-[10px] text-gray-400 italic">Waiting...</span>
+                        <span className="text-[10px] text-slate-400 italic">Waiting...</span>
                       )}
                     </div>
                   </div>
 
-                  <div className="text-[11px] font-black text-[#00e676]">
+                  <div className="text-[11px] font-bold text-cyan-300">
                     {isCompleted ? (
                       <span>Match Ended ({winner || "Result Declared"})</span>
                     ) : isInningsBreak ? (
-                      <span className="text-emerald-300 uppercase tracking-wider">
+                      <span className="text-cyan-200 uppercase tracking-wider">
                         {Number(scoreData.target) > 0 ? `INNINGS BREAK — Target ${scoreData.target}` : "INNINGS BREAK"}
                       </span>
                     ) : scoreData.remRuns > 0 && scoreData.remBalls > 0 ? (
@@ -2120,31 +2142,31 @@ export default function MatchDetailAdminView({
 
                   {/* Official Period Scores Breakdown */}
                   {scoreData.periods && Object.keys(scoreData.periods).length > 0 && (
-                    <div className="border-t border-white/10 pt-2.5 mt-2.5">
-                      <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">
+                    <div className="border-t border-white/10 pt-2.5 mt-1 w-full">
+                      <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
                         Period Breakdown (Official OddsAPI Scores)
                       </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-[11px] border border-white/10 rounded">
-                          <thead className="bg-[#112433] text-gray-300 text-[9px] uppercase font-bold">
+                      <div className="overflow-x-auto rounded-lg border border-white/10">
+                        <table className="w-full text-left text-[11px]">
+                          <thead className="bg-slate-800 text-slate-300 text-[9px] uppercase font-bold">
                             <tr>
-                              <th className="py-1 px-2">Innings / Period</th>
-                              <th className="py-1 px-2">{teamA}</th>
-                              <th className="py-1 px-2">{teamB}</th>
-                              <th className="py-1 px-2 text-right">Updated</th>
+                              <th className="py-1.5 px-2.5">Innings / Period</th>
+                              <th className="py-1.5 px-2">{teamA}</th>
+                              <th className="py-1.5 px-2">{teamB}</th>
+                              <th className="py-1.5 px-2.5 text-right">Updated</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-white/5 font-mono text-white text-[11px]">
                             {Object.entries(scoreData.periods)
                               .sort(([a], [b]) => (a === '0' ? 1 : b === '0' ? -1 : a.localeCompare(b)))
                               .map(([periodKey, pScore]) => (
-                                <tr key={periodKey} className={periodKey === '0' ? 'bg-white/5 font-black text-[#79c0ff]' : ''}>
-                                  <td className="py-1 px-2 font-sans font-semibold">
+                                <tr key={periodKey} className={periodKey === '0' ? 'bg-white/5 font-black text-cyan-300' : ''}>
+                                  <td className="py-1.5 px-2.5 font-sans font-semibold">
                                     {periodKey === '0' ? 'Overall Match (Total)' : `Innings ${periodKey} (Period ${periodKey})`}
                                   </td>
-                                  <td className="py-1 px-2 font-black">{pScore?.participant1Score ?? 0}</td>
-                                  <td className="py-1 px-2 font-black">{pScore?.participant2Score ?? 0}</td>
-                                  <td className="py-1 px-2 text-right text-[9px] text-gray-400 font-sans">
+                                  <td className="py-1.5 px-2 font-black tabular-nums">{pScore?.participant1Score ?? 0}</td>
+                                  <td className="py-1.5 px-2 font-black tabular-nums">{pScore?.participant2Score ?? 0}</td>
+                                  <td className="py-1.5 px-2.5 text-right text-[9px] text-slate-400 font-sans">
                                     {pScore?.updatedAt ? new Date(pScore.updatedAt).toLocaleTimeString() : '--'}
                                   </td>
                                 </tr>
@@ -2163,41 +2185,46 @@ export default function MatchDetailAdminView({
           {(selectedMarketType === "BetFair-Fancy" || (isShowAll && betfairFancyMarkets.length > 0)) && (() => {
             const hasOpenBfFancy = betfairFancyMarkets.some(f => f.status === 'OPEN');
             return (
-              <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden mb-2">
-                <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-2.5 sm:px-3 gap-2">
-                  <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                    <div className={`w-4 h-4 sm:w-5 sm:h-5 ${hasOpenBfFancy ? 'bg-[#00c766] animate-pulse' : 'bg-gray-400'} rounded-full flex items-center justify-center shrink-0 shadow-sm`}>
-                      <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
-                    </div>
-                    <span className="text-[11px] sm:text-[13px] font-black uppercase tracking-wider flex items-center gap-1 truncate">
-                      BETFAIR FANCY <span className="text-white/80 font-bold ml-0.5 text-[10px] sm:text-[11px]">(MaxBet: 2M)</span>
-                      <Info size={13} className="text-white/70 ml-0.5 inline cursor-pointer shrink-0" />
+              <div className="bg-white rounded-xl shadow-[0_1px_3px_rgba(15,23,42,0.06)] border border-slate-200 border-t-[3px] border-t-[#0e7490] overflow-hidden">
+                <div className="bg-white text-slate-900 px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-slate-200">
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-[13px] sm:text-sm font-extrabold uppercase tracking-tight truncate">
+                      Betfair Fancy
                     </span>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className={`inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wide ${hasOpenBfFancy ? 'text-[#be185d]' : 'text-slate-500'}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${hasOpenBfFancy ? 'bg-[#be185d] animate-pulse' : 'bg-slate-400'}`} />
+                        {hasOpenBfFancy ? 'OPEN' : 'IDLE'}
+                      </span>
+                      <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-md inline-flex items-center gap-1">
+                        Max: 2M <Info size={10} className="text-slate-400" />
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center shrink-0 text-[11px] font-black tracking-widest uppercase">
-                    <div className="w-16 sm:w-[168px] text-center bg-[#1c3246] text-white py-1 border-r border-white/20">BACK</div>
-                    <div className="w-16 sm:w-[168px] text-center bg-[#1c3246] text-white py-1">LAY</div>
+                  <div className="flex items-center shrink-0 text-[10px] font-extrabold tracking-widest uppercase">
+                    <div className="w-16 sm:w-[168px] text-center bg-sky-50 text-sky-900 py-1 rounded-tl-md border-b-2 border-sky-300">BACK</div>
+                    <div className="w-16 sm:w-[168px] text-center bg-rose-50 text-rose-900 py-1 rounded-tr-md border-b-2 border-rose-300">LAY</div>
                   </div>
                 </div>
                 {betfairFancyMarkets.length === 0 ? (
-                  <div className="py-4 px-3 text-center text-xs font-bold text-gray-500">
+                  <div className="py-5 px-3 text-center text-xs font-semibold text-slate-400">
                     No Betfair Fancy line markets currently active.
                   </div>
                 ) : (
-                  <div className="divide-y divide-gray-100">
+                  <div className="divide-y divide-slate-100">
                     {betfairFancyMarkets.map((bf, bfIdx) => {
                       const isSuspended = bf.status === 'SUSPENDED';
                       const backOdds = bf.backOdds || [];
                       const layOdds = bf.layOdds || [];
                       return (
-                        <div key={bfIdx} className="relative flex items-stretch justify-between hover:bg-gray-50 transition-colors">
-                          <div className="flex flex-col justify-center flex-1 min-w-[90px] px-3 py-2 pr-2">
-                            <span className="font-bold text-[#1c3246] text-[13px] leading-tight">{bf.name}</span>
+                        <div key={bfIdx} className="relative flex items-stretch justify-between hover:bg-slate-50/80 transition-colors">
+                          <div className="flex flex-col justify-center flex-1 min-w-[90px] px-3.5 py-2.5 pr-2">
+                            <span className="font-bold text-slate-900 text-[13px] leading-tight">{bf.name}</span>
                             {renderFancyExposure(bf.name)}
                           </div>
                           {isSuspended ? (
-                            <div className="flex shrink-0 w-32 sm:w-[336px] items-center justify-center py-2 bg-gray-50">
-                              <span className="text-[#dc2626] font-black text-[12px] tracking-wider">SUSPENDED</span>
+                            <div className="flex shrink-0 w-32 sm:w-[336px] items-center justify-center py-2 bg-slate-50">
+                              <span className="text-[#dc2626] font-extrabold text-[11px] bg-red-50 border border-red-200 px-2.5 py-0.5 rounded-full tracking-wider">SUSPENDED</span>
                             </div>
                           ) : (
                             <div className="flex shrink-0">
@@ -2206,8 +2233,8 @@ export default function MatchDetailAdminView({
                                 const isMain = slotIdx === 2;
                                 const mobileVis = isMain ? 'w-16 sm:w-14 flex' : 'hidden sm:flex sm:w-14';
                                 return (
-                                  <div key={`adm-bf-b-${slotIdx}`} className={`${mobileVis} flex-col items-center justify-center py-1.5 border-r border-white/40 ${odd ? (isMain ? 'bg-[#bbd9f9] sm:bg-[#72bbef]' : 'bg-[#bbd9f9]') : 'bg-[#bbd9f9]/25'}`}>
-                                    {odd && <><span className="text-[14px] font-black leading-none text-[#1c3246]">{odd.price}</span><span className="text-[9px] font-bold mt-1 text-gray-600">{odd.volume || '100'}</span></>}
+                                  <div key={`adm-bf-b-${slotIdx}`} className={`${mobileVis} flex-col items-center justify-center py-2 border-r border-white ${odd ? (isMain ? 'bg-[#d8ecfe] sm:bg-[#bfe0fd]' : 'bg-[#e9f4fe]') : 'bg-sky-50/50'}`}>
+                                    {odd && <><span className="text-[14px] font-extrabold leading-none text-slate-900 tabular-nums">{odd.price}</span><span className="text-[9px] font-semibold mt-1 text-slate-600 tabular-nums">{odd.volume || '100'}</span></>}
                                   </div>
                                 );
                               })}
@@ -2216,8 +2243,8 @@ export default function MatchDetailAdminView({
                                 const isMain = slotIdx === 0;
                                 const mobileVis = isMain ? 'w-16 sm:w-14 flex' : 'hidden sm:flex sm:w-14';
                                 return (
-                                  <div key={`adm-bf-l-${slotIdx}`} className={`${mobileVis} flex-col items-center justify-center py-1.5 border-r border-white/40 last:border-r-0 ${odd ? (isMain ? 'bg-[#f8c9d4] sm:bg-[#f8a9b8]' : 'bg-[#f8c9d4]') : 'bg-[#f8c9d4]/25'}`}>
-                                    {odd && <><span className="text-[14px] font-black leading-none text-[#1c3246]">{odd.price}</span><span className="text-[9px] font-bold mt-1 text-gray-600">{odd.volume || '100'}</span></>}
+                                  <div key={`adm-bf-l-${slotIdx}`} className={`${mobileVis} flex-col items-center justify-center py-2 border-r border-white last:border-r-0 ${odd ? (isMain ? 'bg-[#fce0e7] sm:bg-[#f9cad7]' : 'bg-[#fdf0f3]') : 'bg-rose-50/50'}`}>
+                                    {odd && <><span className="text-[14px] font-extrabold leading-none text-slate-900 tabular-nums">{odd.price}</span><span className="text-[9px] font-semibold mt-1 text-slate-600 tabular-nums">{odd.volume || '100'}</span></>}
                                   </div>
                                 );
                               })}
@@ -2236,34 +2263,39 @@ export default function MatchDetailAdminView({
           {(isShowAll || selectedMarketType === "Figure") && (
             figureMarkets.map((figureMarket, fmIdx) => {
               return (
-              <div key={fmIdx} className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden mb-2">
-                <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-3">
-                  <div className="flex items-center gap-2">
-                    <div className="w-5 h-5 bg-[#00c766] animate-pulse rounded-full flex items-center justify-center shrink-0 shadow-sm">
-                      <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
-                    </div>
-                    <span className="text-[13px] font-black uppercase tracking-wider flex items-center gap-1.5">
-                      {figureMarket.name} <span className="text-white/80 font-bold ml-1 text-[11px]">(MaxBet: {figureMarket.maxBet >= 1000000 ? `${(figureMarket.maxBet / 1000000).toFixed(0)}M` : `${(figureMarket.maxBet / 1000).toFixed(0)}K`})</span>
-                      <Info size={14} className="text-white/70 ml-1 inline cursor-pointer" />
+              <div key={fmIdx} className="bg-white rounded-xl shadow-[0_1px_3px_rgba(15,23,42,0.06)] border border-slate-200 border-t-[3px] border-t-[#0e7490] overflow-hidden">
+                <div className="bg-white text-slate-900 px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-slate-200">
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-[13px] sm:text-sm font-extrabold uppercase tracking-tight truncate">
+                      {figureMarket.name}
                     </span>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wide text-[#be185d]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#be185d] animate-pulse" />
+                        OPEN • 8.85
+                      </span>
+                      <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-md inline-flex items-center gap-1">
+                        Max: {figureMarket.maxBet >= 1000000 ? `${(figureMarket.maxBet / 1000000).toFixed(0)}M` : `${(figureMarket.maxBet / 1000).toFixed(0)}K`} <Info size={10} className="text-slate-400" />
+                      </span>
+                    </div>
                   </div>
-                  <span className="bg-emerald-700 text-white px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider">
+                  <span className="bg-cyan-50 text-[#0e7490] border border-cyan-200 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0">
                     OPEN • 8.85
                   </span>
                 </div>
 
-                <div className="relative p-4 bg-white">
+                <div className="relative p-3.5 bg-slate-50/50">
                   {/* Row 1: Digits 0-4 */}
-                  <div className="flex justify-center -space-x-[1px] mb-1.5">
+                  <div className="flex justify-center gap-1.5 mb-1.5">
                     {(figureMarket.digits || []).filter(d => d.digit >= 0 && d.digit <= 4).map((d) => (
                       <div
                         key={d.digit}
-                        className="w-12 sm:w-16 border border-black shadow-xs overflow-hidden flex flex-col"
+                        className="w-12 sm:w-16 border border-slate-300 rounded-lg shadow-2xs overflow-hidden flex flex-col bg-white"
                       >
-                        <div className="h-8 bg-[#bfe2f7] border-b border-black flex items-center justify-center text-[16px] font-black text-black">
+                        <div className="h-8 bg-[#d8ecfe] border-b border-slate-200 flex items-center justify-center text-[15px] font-black text-slate-900">
                           {d.digit}
                         </div>
-                        <div className="h-6 bg-white flex items-center justify-center text-[12px] font-black text-[#1c3246]">
+                        <div className="h-6 bg-white flex items-center justify-center text-[11px] font-extrabold text-slate-800 tabular-nums">
                           8.85
                         </div>
                         {renderDigitExposure(figureMarket.name, d.digit)}
@@ -2272,16 +2304,16 @@ export default function MatchDetailAdminView({
                   </div>
 
                   {/* Row 2: Digits 5-9 */}
-                  <div className="flex justify-center -space-x-[1px]">
+                  <div className="flex justify-center gap-1.5">
                     {(figureMarket.digits || []).filter(d => d.digit >= 5 && d.digit <= 9).map((d) => (
                       <div
                         key={d.digit}
-                        className="w-12 sm:w-16 border border-black shadow-xs overflow-hidden flex flex-col"
+                        className="w-12 sm:w-16 border border-slate-300 rounded-lg shadow-2xs overflow-hidden flex flex-col bg-white"
                       >
-                        <div className="h-8 bg-[#bfe2f7] border-b border-black flex items-center justify-center text-[16px] font-black text-black">
+                        <div className="h-8 bg-[#d8ecfe] border-b border-slate-200 flex items-center justify-center text-[15px] font-black text-slate-900">
                           {d.digit}
                         </div>
-                        <div className="h-6 bg-white flex items-center justify-center text-[12px] font-black text-[#1c3246]">
+                        <div className="h-6 bg-white flex items-center justify-center text-[11px] font-extrabold text-slate-800 tabular-nums">
                           8.85
                         </div>
                         {renderDigitExposure(figureMarket.name, d.digit)}
@@ -2298,50 +2330,55 @@ export default function MatchDetailAdminView({
           {(isShowAll || selectedMarketType === "Fancy") && (() => {
             const hasOpenFancy = !effectiveAdminBallChaloo && (fancyMarkets || []).some(f => f.status === 'OPEN');
             return (
-            <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden mb-2">
-              <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-3">
-                <div className="flex items-center gap-2">
-                  <div className={`w-5 h-5 ${hasOpenFancy ? 'bg-[#00c766] animate-pulse' : 'bg-gray-400'} rounded-full flex items-center justify-center shrink-0 shadow-sm`}>
-                    <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
-                  </div>
-                  <span className="text-[13px] font-black uppercase tracking-wider flex items-center gap-1.5">
-                    FANCY 2 <span className="text-white/80 font-bold ml-1 text-[11px]">(MaxBet: 2M)</span>
-                    <Info size={14} className="text-white/70 ml-1 inline cursor-pointer" />
+            <div className="bg-white rounded-xl shadow-[0_1px_3px_rgba(15,23,42,0.06)] border border-slate-200 border-t-[3px] border-t-[#0e7490] overflow-hidden">
+              <div className="bg-white text-slate-900 px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-slate-200">
+                <div className="flex flex-col min-w-0">
+                  <span className="text-[13px] sm:text-sm font-extrabold uppercase tracking-tight truncate">
+                    Fancy 2
                   </span>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span className={`inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wide ${hasOpenFancy ? 'text-[#be185d]' : 'text-slate-500'}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${hasOpenFancy ? 'bg-[#be185d] animate-pulse' : 'bg-slate-400'}`} />
+                      {hasOpenFancy ? 'OPEN' : 'IDLE'}
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-md inline-flex items-center gap-1">
+                      Max: 2M <Info size={10} className="text-slate-400" />
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center text-[11px] font-black tracking-widest uppercase">
-                  <div className="w-14 sm:w-16 text-center bg-[#1c3246] text-white py-1 border-r border-white/20">BACK</div>
-                  <div className="w-14 sm:w-16 text-center bg-[#1c3246] text-white py-1">LAY</div>
+                <div className="flex items-center shrink-0 text-[10px] font-extrabold tracking-widest uppercase">
+                  <div className="w-14 sm:w-16 text-center bg-sky-50 text-sky-900 py-1 rounded-tl-md border-b-2 border-sky-300">BACK</div>
+                  <div className="w-14 sm:w-16 text-center bg-rose-50 text-rose-900 py-1 rounded-tr-md border-b-2 border-rose-300">LAY</div>
                 </div>
               </div>
 
-              <div className="divide-y divide-gray-100">
+              <div className="divide-y divide-slate-100">
                 {fancyMarkets.map((fancy, fIdx) => {
                   const isSuspended = fancy.status === 'SUSPENDED' || effectiveAdminBallChaloo;
                   const isManuallyHeld = fancy.manualHold || (fancy.reasons && fancy.reasons.includes('MANUAL'));
                   return (
-                    <div key={fIdx} className="relative flex items-center justify-between px-3 py-2 hover:bg-gray-50 transition-colors">
-                      <div className="flex flex-col flex-1 min-w-0 pr-2">
-                        <span className="font-bold text-[#1c3246] text-[13px] leading-tight">{fancy.name}</span>
+                    <div key={fIdx} className="relative flex items-center justify-between px-3.5 py-2.5 hover:bg-slate-50/80 transition-colors gap-2">
+                      <div className="flex flex-col flex-1 min-w-0 pr-1">
+                        <span className="font-bold text-slate-900 text-[13px] leading-tight">{fancy.name}</span>
                         {renderFancyExposure(fancy.name)}
                       </div>
                       {isSuspended ? (
-                        <div className="flex shrink-0 items-center gap-2 py-1 px-2 bg-gray-50 rounded">
+                        <div className="flex shrink-0 items-center gap-2 py-1 px-2 bg-slate-50 rounded-lg border border-slate-200/80">
                           <div className="flex flex-col items-end">
                             <div className="flex items-center gap-1">
-                              <span className="text-[#dc2626] font-black text-[12px] tracking-wider">SUSPENDED</span>
-                              <span className="bg-red-100 text-[#b91c1c] border border-red-200 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase">
+                              <span className="text-[#dc2626] font-extrabold text-[11px] tracking-wide">SUSPENDED</span>
+                              <span className="bg-red-50 text-[#b91c1c] border border-red-200 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase">
                                 {effectiveAdminBallChaloo ? 'BALL_CHALOO' : (fancy.topReason || fancy.reasons?.[0] || 'SUSPENDED')}
                               </span>
                             </div>
                             {fancy.statusSince && (
-                              <span className="text-[10px] text-gray-500 font-medium">{formatTimeSince(fancy.statusSince)}</span>
+                              <span className="text-[10px] text-slate-500 font-medium">{formatTimeSince(fancy.statusSince)}</span>
                             )}
                           </div>
                           <button
                             onClick={() => handleToggleManualHold(fancy.name, isManuallyHeld)}
-                            className={`px-2 py-1 text-[10px] font-black rounded uppercase tracking-wider transition-all cursor-pointer shadow-xs ${
-                              isManuallyHeld ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-red-600 hover:bg-red-700 text-white'
+                            className={`px-2 py-1 text-[10px] font-bold rounded-lg uppercase tracking-wide transition-all cursor-pointer ${
+                              isManuallyHeld ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-rose-600 hover:bg-rose-700 text-white'
                             }`}
                           >
                             {isManuallyHeld ? 'Clear' : 'Hold'}
@@ -2352,17 +2389,17 @@ export default function MatchDetailAdminView({
                           <button
                             onClick={() => handleToggleManualHold(fancy.name, false)}
                             title="Trader Manual Suspend Kill Switch"
-                            className="px-1.5 py-1 text-[10px] font-black rounded uppercase tracking-wider bg-gray-200 hover:bg-red-600 hover:text-white text-gray-700 transition-all cursor-pointer"
+                            className="px-2 py-1 text-[10px] font-bold rounded-lg uppercase tracking-wide bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-700 transition-all cursor-pointer"
                           >
                             Hold
                           </button>
-                          <div className="w-14 sm:w-16 flex flex-col items-center justify-center py-1.5 bg-[#bbd9f9] border-r border-white/40">
-                            <span className="text-[14px] font-black leading-none text-[#1c3246]">{fancy.backPrice ?? '-'}</span>
-                            <span className="text-[9px] font-bold mt-1 text-gray-600">{fancy.backVol || '100'}</span>
+                          <div className="w-14 sm:w-16 flex flex-col items-center justify-center py-1.5 bg-[#d8ecfe] rounded-l-md border-r border-white">
+                            <span className="text-[14px] font-extrabold leading-none text-slate-900 tabular-nums">{fancy.backPrice ?? '-'}</span>
+                            <span className="text-[9px] font-semibold mt-1 text-slate-600 tabular-nums">{fancy.backVol || '100'}</span>
                           </div>
-                          <div className="w-14 sm:w-16 flex flex-col items-center justify-center py-1.5 bg-[#f8c9d4]">
-                            <span className="text-[14px] font-black leading-none text-[#1c3246]">{fancy.layPrice ?? '-'}</span>
-                            <span className="text-[9px] font-bold mt-1 text-gray-600">{fancy.layVol || '100'}</span>
+                          <div className="w-14 sm:w-16 flex flex-col items-center justify-center py-1.5 bg-[#fce0e7] rounded-r-md">
+                            <span className="text-[14px] font-extrabold leading-none text-slate-900 tabular-nums">{fancy.layPrice ?? '-'}</span>
+                            <span className="text-[9px] font-semibold mt-1 text-slate-600 tabular-nums">{fancy.layVol || '100'}</span>
                           </div>
                         </div>
                       )}
@@ -2378,50 +2415,55 @@ export default function MatchDetailAdminView({
           {(isShowAll || selectedMarketType === "Even-Odd") && (() => {
             const hasOpenEvenOdd = (evenOddMarkets || []).some(eo => eo.status === 'OPEN');
             return (
-            <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden mb-2">
-              <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-3">
-                <div className="flex items-center gap-2">
-                  <div className={`w-5 h-5 ${hasOpenEvenOdd ? 'bg-[#00c766] animate-pulse' : 'bg-gray-400'} rounded-full flex items-center justify-center shrink-0 shadow-sm`}>
-                    <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
-                  </div>
-                  <span className="text-[13px] font-black uppercase tracking-wider flex items-center gap-1.5">
-                    EVEN / ODD <span className="text-white/80 font-bold ml-1 text-[11px]">(MaxBet: 2M)</span>
-                    <Info size={14} className="text-white/70 ml-1 inline cursor-pointer" />
+            <div className="bg-white rounded-xl shadow-[0_1px_3px_rgba(15,23,42,0.06)] border border-slate-200 border-t-[3px] border-t-[#0e7490] overflow-hidden">
+              <div className="bg-white text-slate-900 px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-slate-200">
+                <div className="flex flex-col min-w-0">
+                  <span className="text-[13px] sm:text-sm font-extrabold uppercase tracking-tight truncate">
+                    Even / Odd
                   </span>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span className={`inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wide ${hasOpenEvenOdd ? 'text-[#be185d]' : 'text-slate-500'}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${hasOpenEvenOdd ? 'bg-[#be185d] animate-pulse' : 'bg-slate-400'}`} />
+                      {hasOpenEvenOdd ? 'OPEN' : 'IDLE'}
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-md inline-flex items-center gap-1">
+                      Max: 2M <Info size={10} className="text-slate-400" />
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center text-[11px] font-black tracking-widest uppercase">
-                  <div className="w-14 sm:w-16 text-center bg-[#1c3246] text-white py-1 border-r border-white/20">BACK</div>
-                  <div className="w-14 sm:w-16 text-center bg-[#1c3246] text-white py-1">LAY</div>
+                <div className="flex items-center shrink-0 text-[10px] font-extrabold tracking-widest uppercase">
+                  <div className="w-14 sm:w-16 text-center bg-sky-50 text-sky-900 py-1 rounded-tl-md border-b-2 border-sky-300">BACK</div>
+                  <div className="w-14 sm:w-16 text-center bg-rose-50 text-rose-900 py-1 rounded-tr-md border-b-2 border-rose-300">LAY</div>
                 </div>
               </div>
 
-              <div className="divide-y divide-gray-100">
+              <div className="divide-y divide-slate-100">
                 {evenOddMarkets.map((eoMarket, eoIdx) => {
                   const isSuspended = eoMarket.status === 'SUSPENDED';
                   const isManuallyHeld = eoMarket.manualHold || (eoMarket.reasons && eoMarket.reasons.includes('MANUAL'));
                   return (
-                    <div key={eoIdx} className="relative flex items-center justify-between px-3 py-2 hover:bg-gray-50 transition-colors">
-                      <div className="flex flex-col flex-1 min-w-0 pr-2">
-                        <span className="font-bold text-[#1c3246] text-[13px] leading-tight">{eoMarket.name}</span>
+                    <div key={eoIdx} className="relative flex items-center justify-between px-3.5 py-2.5 hover:bg-slate-50/80 transition-colors gap-2">
+                      <div className="flex flex-col flex-1 min-w-0 pr-1">
+                        <span className="font-bold text-slate-900 text-[13px] leading-tight">{eoMarket.name}</span>
                         {renderFancyExposure(eoMarket.name)}
                       </div>
                       {isSuspended ? (
-                        <div className="flex shrink-0 items-center gap-2 py-1 px-2 bg-gray-50 rounded">
+                        <div className="flex shrink-0 items-center gap-2 py-1 px-2 bg-slate-50 rounded-lg border border-slate-200/80">
                           <div className="flex flex-col items-end">
                             <div className="flex items-center gap-1">
-                              <span className="text-[#dc2626] font-black text-[12px] tracking-wider">SUSPENDED</span>
-                              <span className="bg-red-100 text-[#b91c1c] border border-red-200 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase">
+                              <span className="text-[#dc2626] font-extrabold text-[11px] tracking-wide">SUSPENDED</span>
+                              <span className="bg-red-50 text-[#b91c1c] border border-red-200 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase">
                                 {eoMarket.topReason || eoMarket.reasons?.[0] || 'SUSPENDED'}
                               </span>
                             </div>
                             {eoMarket.statusSince && (
-                              <span className="text-[10px] text-gray-500 font-medium">{formatTimeSince(eoMarket.statusSince)}</span>
+                              <span className="text-[10px] text-slate-500 font-medium">{formatTimeSince(eoMarket.statusSince)}</span>
                             )}
                           </div>
                           <button
                             onClick={() => handleToggleManualHold(eoMarket.name, isManuallyHeld)}
-                            className={`px-2 py-1 text-[10px] font-black rounded uppercase tracking-wider transition-all cursor-pointer shadow-xs ${
-                              isManuallyHeld ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-red-600 hover:bg-red-700 text-white'
+                            className={`px-2 py-1 text-[10px] font-bold rounded-lg uppercase tracking-wide transition-all cursor-pointer ${
+                              isManuallyHeld ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-rose-600 hover:bg-rose-700 text-white'
                             }`}
                           >
                             {isManuallyHeld ? 'Clear' : 'Hold'}
@@ -2432,17 +2474,17 @@ export default function MatchDetailAdminView({
                           <button
                             onClick={() => handleToggleManualHold(eoMarket.name, false)}
                             title="Trader Manual Suspend Kill Switch"
-                            className="px-1.5 py-1 text-[10px] font-black rounded uppercase tracking-wider bg-gray-200 hover:bg-red-600 hover:text-white text-gray-700 transition-all cursor-pointer"
+                            className="px-2 py-1 text-[10px] font-bold rounded-lg uppercase tracking-wide bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-700 transition-all cursor-pointer"
                           >
                             Hold
                           </button>
-                          <div className="w-14 sm:w-16 flex flex-col items-center justify-center py-1.5 bg-[#bbd9f9] border-r border-white/40">
-                            <span className="text-[14px] font-black leading-none text-[#1c3246]">{eoMarket.backPrice ?? '-'}</span>
-                            <span className="text-[9px] font-bold mt-1 text-gray-600">{eoMarket.backVol || '98'}</span>
+                          <div className="w-14 sm:w-16 flex flex-col items-center justify-center py-1.5 bg-[#d8ecfe] rounded-l-md border-r border-white">
+                            <span className="text-[14px] font-extrabold leading-none text-slate-900 tabular-nums">{eoMarket.backPrice ?? '-'}</span>
+                            <span className="text-[9px] font-semibold mt-1 text-slate-600 tabular-nums">{eoMarket.backVol || '98'}</span>
                           </div>
-                          <div className="w-14 sm:w-16 flex flex-col items-center justify-center py-1.5 bg-[#f8c9d4]">
-                            <span className="text-[14px] font-black leading-none text-[#1c3246]">{eoMarket.layPrice ?? '-'}</span>
-                            <span className="text-[9px] font-bold mt-1 text-gray-600">{eoMarket.layVol || '102'}</span>
+                          <div className="w-14 sm:w-16 flex flex-col items-center justify-center py-1.5 bg-[#fce0e7] rounded-r-md">
+                            <span className="text-[14px] font-extrabold leading-none text-slate-900 tabular-nums">{eoMarket.layPrice ?? '-'}</span>
+                            <span className="text-[9px] font-semibold mt-1 text-slate-600 tabular-nums">{eoMarket.layVol || '102'}</span>
                           </div>
                         </div>
                       )}
@@ -2456,39 +2498,44 @@ export default function MatchDetailAdminView({
 
           {/* ══════════ SECTION 8: TIED MATCH (OTHERS) — Footer for T10 / T20 / ODI ══════════ */}
           {(isShowAll || selectedMarketType === "Others") && !isTestMatch && tiedMatchMarket && (
-            <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden">
-              <div className="bg-[#5d7d9a] text-white h-10 flex items-center justify-between px-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 bg-[#00c766] rounded-full flex items-center justify-center shrink-0 shadow-sm animate-pulse">
-                    <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
-                  </div>
-                  <span className="text-[13px] font-black uppercase tracking-wider flex items-center gap-1.5">
-                    {tiedMatchMarket.name || 'TIED MATCH'} <span className="text-white/80 font-bold ml-1 text-[11px]">(MaxBet: {tiedMatchMarket.maxBet >= 1000000 ? `${(tiedMatchMarket.maxBet / 1000000).toFixed(0)}M` : `${(tiedMatchMarket.maxBet / 1000).toFixed(0)}K`})</span>
-                    <Info size={14} className="text-white/70 ml-1 inline cursor-pointer" />
+            <div className="bg-white rounded-xl shadow-[0_1px_3px_rgba(15,23,42,0.06)] border border-slate-200 border-t-[3px] border-t-[#0e7490] overflow-hidden">
+              <div className="bg-white text-slate-900 px-3.5 py-2.5 flex items-center justify-between gap-2 border-b border-slate-200">
+                <div className="flex flex-col min-w-0">
+                  <span className="text-[13px] sm:text-sm font-extrabold uppercase tracking-tight truncate">
+                    {tiedMatchMarket.name || 'TIED MATCH'}
                   </span>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wide text-[#be185d]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#be185d] animate-pulse" />
+                      OPEN
+                    </span>
+                    <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-md inline-flex items-center gap-1">
+                      Max: {tiedMatchMarket.maxBet >= 1000000 ? `${(tiedMatchMarket.maxBet / 1000000).toFixed(0)}M` : `${(tiedMatchMarket.maxBet / 1000).toFixed(0)}K`} <Info size={10} className="text-slate-400" />
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center text-[11px] font-black tracking-widest uppercase">
-                  <div className="w-20 text-center bg-[#1c3246] text-white py-1 border-r border-white/20">BACK</div>
-                  <div className="w-20 text-center bg-[#1c3246] text-white py-1">LAY</div>
+                <div className="flex items-center shrink-0 w-36 sm:w-40 text-[10px] font-extrabold tracking-widest uppercase">
+                  <div className="flex-1 text-center bg-sky-50 text-sky-900 py-1 rounded-tl-md border-b-2 border-sky-300">BACK</div>
+                  <div className="flex-1 text-center bg-rose-50 text-rose-900 py-1 rounded-tr-md border-b-2 border-rose-300">LAY</div>
                 </div>
               </div>
 
-              <div className="divide-y divide-gray-100">
+              <div className="divide-y divide-slate-100">
                 {(tiedMatchMarket.runners || []).map((runner, rIdx) => {
                   const backPrice = runner.backOdds?.[0]?.price || '-';
                   const layPrice = runner.layOdds?.[0]?.price || '-';
                   return (
-                    <div key={rIdx} className="flex items-stretch hover:bg-gray-50 transition-colors">
-                      <div className="flex-1 flex flex-col justify-center px-3 py-2.5">
-                        <span className="font-bold text-[#1c3246] text-[13px]">{runner.name}</span>
+                    <div key={rIdx} className="flex items-stretch hover:bg-slate-50/80 transition-colors">
+                      <div className="flex-1 flex flex-col justify-center px-3.5 py-2.5">
+                        <span className="font-bold text-slate-900 text-[13px]">{runner.name}</span>
                         {renderRunnerExposure(`tied_${runner.name.toLowerCase()}`, 'tied_match')}
                       </div>
-                      <div className="flex w-40 shrink-0">
-                        <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#bbd9f9] border-r border-white/40">
-                          <span className="text-[14px] font-black text-[#1c3246]">{backPrice}</span>
+                      <div className="flex w-36 sm:w-40 shrink-0">
+                        <div className="flex-1 flex flex-col items-center justify-center py-2.5 bg-[#d8ecfe] border-r border-white">
+                          <span className="text-[14px] font-extrabold text-slate-900 tabular-nums">{backPrice}</span>
                         </div>
-                        <div className="flex-1 flex flex-col items-center justify-center py-2 bg-[#f8c9d4]">
-                          <span className="text-[14px] font-black text-[#1c3246]">{layPrice}</span>
+                        <div className="flex-1 flex flex-col items-center justify-center py-2.5 bg-[#fce0e7]">
+                          <span className="text-[14px] font-extrabold text-slate-900 tabular-nums">{layPrice}</span>
                         </div>
                       </div>
                     </div>
@@ -2498,11 +2545,11 @@ export default function MatchDetailAdminView({
             </div>
           )}
 
-          {/* ══════════ ACTION BUTTONS: BET LOCK & USER BOOK ══════════ */}
-          <div className="flex gap-2.5 my-1">
+          {/* ══════════ ACTION BUTTONS: BET LOCK & USER BOOK (Reference Card Style) ══════════ */}
+          <div className="bg-white rounded-xl border border-slate-200 border-t-[3px] border-t-[#0e7490] shadow-[0_1px_3px_rgba(15,23,42,0.06)] p-2.5 flex flex-wrap gap-2">
             <button
               onClick={() => setIsBetLockOpen((prev) => !prev)}
-              className="flex-1 bg-[#00a884] hover:bg-[#009172] active:scale-98 text-white py-2 px-3 rounded-sm flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-bold shadow-xs transition-all cursor-pointer"
+              className="bg-[#0e7490] hover:bg-[#155e75] active:scale-95 text-white py-2 px-4 rounded-lg flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-bold shadow-xs transition-all cursor-pointer"
             >
               <span>Bet Lock</span>
               <ChevronDown size={14} />
@@ -2510,17 +2557,18 @@ export default function MatchDetailAdminView({
 
             <button
               onClick={() => setIsUserBookOpen((prev) => !prev)}
-              className="flex-1 bg-[#00a884] hover:bg-[#009172] active:scale-98 text-white py-2 px-3 rounded-sm flex items-center justify-center text-xs sm:text-[13px] font-bold shadow-xs transition-all cursor-pointer"
+              className="bg-[#0e7490] hover:bg-[#155e75] active:scale-95 text-white py-2 px-4 rounded-lg flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-bold shadow-xs transition-all cursor-pointer"
             >
-              User Book
+              <BookUser size={14} />
+              <span>User Book</span>
             </button>
           </div>
 
           {/* Bet Lock Popover */}
           {isBetLockOpen && (
-            <div className="p-2 bg-gray-50 border border-gray-200 rounded-sm text-xs flex items-center justify-between text-gray-700 animate-fadeIn">
+            <div className="p-3 bg-white border border-slate-200 rounded-xl text-xs flex items-center justify-between gap-2 text-slate-700 shadow-xs animate-fadeIn">
               <span className="font-semibold flex items-center gap-1.5">
-                <Lock size={13} className="text-gray-500" />
+                <Lock size={13} className="text-[#0e7490]" />
                 Lock market bets for downline users?
               </span>
               <button
@@ -2528,7 +2576,7 @@ export default function MatchDetailAdminView({
                   alert("Bet Lock state toggled successfully.");
                   setIsBetLockOpen(false);
                 }}
-                className="bg-red-600 text-white font-bold px-2.5 py-1 rounded-sm text-[11px] cursor-pointer"
+                className="bg-rose-600 hover:bg-rose-700 text-white font-bold px-3 py-1.5 rounded-lg text-[11px] cursor-pointer shrink-0"
               >
                 Confirm Lock
               </button>
@@ -2537,20 +2585,20 @@ export default function MatchDetailAdminView({
 
           {/* User Book Popover */}
           {isUserBookOpen && (
-            <div className="p-2.5 bg-gray-50 border border-gray-200 rounded-sm text-xs flex flex-col gap-1.5 text-gray-700 animate-fadeIn">
-              <div className="flex items-center justify-between font-bold border-b border-gray-200 pb-1">
-                <span>User Book Summary:</span>
-                <span className="text-gray-400 font-mono text-[10px]">Total Bets: {allMatchedBets.length}</span>
+            <div className="p-3 bg-white border border-slate-200 rounded-xl text-xs flex flex-col gap-1.5 text-slate-700 shadow-xs animate-fadeIn">
+              <div className="flex items-center justify-between font-bold border-b border-slate-100 pb-1.5">
+                <span className="text-slate-900">User Book Summary</span>
+                <span className="text-slate-500 font-mono text-[10px] bg-slate-100 px-2 py-0.5 rounded-full">Total Bets: {allMatchedBets.length}</span>
               </div>
-              <div className="flex items-center justify-between">
-                <span>{teamA}:</span>
-                <span className={`font-mono font-bold ${getRunnerExposure(teamA, 'match_odds') < 0 ? 'text-red-600' : 'text-emerald-600'}`}>
+              <div className="flex items-center justify-between py-0.5">
+                <span className="font-semibold text-slate-700">{teamA}</span>
+                <span className={`font-mono font-extrabold tabular-nums ${getRunnerExposure(teamA, 'match_odds') < 0 ? 'text-[#dc2626]' : 'text-[#047857]'}`}>
                   {Math.round(getRunnerExposure(teamA, 'match_odds')).toLocaleString("en-IN")}
                 </span>
               </div>
-              <div className="flex items-center justify-between">
-                <span>{teamB}:</span>
-                <span className={`font-mono font-bold ${getRunnerExposure(teamB, 'match_odds') < 0 ? 'text-red-600' : 'text-emerald-600'}`}>
+              <div className="flex items-center justify-between py-0.5">
+                <span className="font-semibold text-slate-700">{teamB}</span>
+                <span className={`font-mono font-extrabold tabular-nums ${getRunnerExposure(teamB, 'match_odds') < 0 ? 'text-[#dc2626]' : 'text-[#047857]'}`}>
                   {Math.round(getRunnerExposure(teamB, 'match_odds')).toLocaleString("en-IN")}
                 </span>
               </div>
@@ -2558,21 +2606,21 @@ export default function MatchDetailAdminView({
           )}
 
           {/* ══════════ OPEN BETS TABLE ══════════ */}
-          <div className="bg-white border border-gray-300 rounded-sm shadow-xs overflow-hidden">
+          <div className="bg-white border border-slate-200 border-t-[3px] border-t-[#0e7490] rounded-xl shadow-[0_1px_3px_rgba(15,23,42,0.06)] overflow-hidden">
             <div
               onClick={() => setIsOpenBetsOpen((prev) => !prev)}
-              className="bg-[#dce8f5] px-3 py-1.5 border-b border-[#cbdfe9] flex items-center justify-between cursor-pointer select-none"
+              className="bg-slate-50 px-3.5 py-2.5 border-b border-slate-200 flex items-center justify-between cursor-pointer select-none"
             >
               <div className="flex items-center gap-2">
-                <span className="text-xs sm:text-sm font-bold text-gray-900">
+                <span className="text-xs sm:text-sm font-extrabold text-slate-900">
                   Open Bets ({allOpenBets.length})
                 </span>
-                <RefreshCw size={12} className="text-gray-800 stroke-[2.2]" />
-                <span className="text-[11px] sm:text-xs font-bold text-gray-900 tracking-tight">
+                <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${isLive ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-500 border border-slate-200"}`}>
+                  <RefreshCw size={10} className="stroke-[2.2]" />
                   {isLive ? "CONNECTED" : "DISCONNECTED"}
                 </span>
               </div>
-              <div className="text-gray-600">
+              <div className="text-slate-500">
                 {isOpenBetsOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
               </div>
             </div>
@@ -2580,19 +2628,19 @@ export default function MatchDetailAdminView({
             {isOpenBetsOpen && (
               <div className="overflow-x-auto">
                 <table className="w-full text-xs text-left border-collapse">
-                  <thead className="bg-white text-gray-900 font-bold border-b border-gray-200 text-[11px] sm:text-xs">
+                  <thead className="bg-white text-slate-600 font-bold border-b border-slate-200 text-[11px] uppercase tracking-wide">
                     <tr>
-                      <th className="px-3 py-1.5 text-left font-bold text-gray-900">Runner</th>
-                      <th className="px-2 py-1.5 text-center font-bold w-16 text-gray-900">Price</th>
-                      <th className="px-3 py-1.5 text-right font-bold w-20 text-gray-900">Size</th>
-                      <th className="px-3 py-1.5 text-left font-bold w-24 text-gray-900">Better</th>
-                      <th className="px-3 py-1.5 text-left font-bold w-24 text-gray-900">Master</th>
+                      <th className="px-3.5 py-2 text-left">Runner</th>
+                      <th className="px-2 py-2 text-center w-16">Price</th>
+                      <th className="px-3 py-2 text-right w-20">Size</th>
+                      <th className="px-3 py-2 text-left w-24">Better</th>
+                      <th className="px-3.5 py-2 text-left w-24">Master</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/60">
+                  <tbody className="divide-y divide-slate-100">
                     {allOpenBets.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="p-3 text-center text-xs text-gray-400 font-medium">
+                        <td colSpan={5} className="p-4 text-center text-xs text-slate-400 font-medium">
                           No open bets
                         </td>
                       </tr>
@@ -2602,26 +2650,26 @@ export default function MatchDetailAdminView({
                         return (
                           <tr
                             key={bet.id || bIdx}
-                            className={isBack ? "bg-[#dcecfd] text-gray-900 border-b border-white/60" : "bg-[#fbe2e8] text-gray-900 border-b border-white/60"}
+                            className={isBack ? "bg-[#e9f4fe] text-slate-900" : "bg-[#fdf0f3] text-slate-900"}
                           >
-                            <td className="px-3 py-1.5 font-bold text-gray-900 text-xs sm:text-[13px] leading-tight text-left">
+                            <td className="px-3.5 py-2 font-bold text-slate-900 text-xs sm:text-[13px] leading-tight text-left">
                               {formatBetRunner(bet)}
                             </td>
-                            <td className="px-2 py-1.5 text-center font-bold text-gray-900 text-xs sm:text-[13px]">
+                            <td className="px-2 py-2 text-center font-bold text-slate-900 text-xs sm:text-[13px] tabular-nums">
                               <div>{bet.price || bet.odds || "--"}</div>
                               {bet.effectiveOdds && bet.effectiveOdds !== (bet.price || bet.odds) && (
-                                <span className="block text-[10px] text-emerald-700 font-semibold" title={`Effective rate: ${bet.effectiveOdds}`}>
+                                <span className="block text-[10px] text-[#047857] font-semibold" title={`Effective rate: ${bet.effectiveOdds}`}>
                                   (Eff: {bet.effectiveOdds})
                                 </span>
                               )}
                             </td>
-                            <td className="px-3 py-1.5 text-right font-black text-gray-900 text-xs sm:text-[13px]">
+                            <td className="px-3 py-2 text-right font-extrabold text-slate-900 text-xs sm:text-[13px] tabular-nums">
                               {Number(bet.size || bet.stake || 0).toLocaleString("en-IN")}
                             </td>
-                            <td className="px-3 py-1.5 text-left font-bold text-gray-800 text-xs sm:text-[13px] truncate">
+                            <td className="px-3 py-2 text-left font-semibold text-slate-700 text-xs sm:text-[13px] truncate">
                               {bet.better || bet.userId || "--"}
                             </td>
-                            <td className="px-3 py-1.5 text-left font-bold text-gray-800 text-xs sm:text-[13px] truncate">
+                            <td className="px-3.5 py-2 text-left font-semibold text-slate-700 text-xs sm:text-[13px] truncate">
                               {bet.master || "Direct"}
                             </td>
                           </tr>
@@ -2635,23 +2683,23 @@ export default function MatchDetailAdminView({
           </div>
 
           {/* ══════════ MATCHED BETS TABLE ══════════ */}
-          <div className="bg-white border border-gray-300 rounded-sm shadow-xs overflow-hidden">
-            <div className="bg-[#dce8f5] px-3 py-1.5 border-b border-[#cbdfe9] flex items-center justify-between">
+          <div className="bg-white border border-slate-200 border-t-[3px] border-t-[#0e7490] rounded-xl shadow-[0_1px_3px_rgba(15,23,42,0.06)] overflow-hidden">
+            <div className="bg-slate-50 px-3.5 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2">
               <div
                 onClick={() => setIsMatchedBetsOpen((prev) => !prev)}
                 className="flex items-center gap-2 cursor-pointer select-none"
               >
-                <span className="text-xs sm:text-sm font-bold text-gray-900">
+                <span className="text-xs sm:text-sm font-extrabold text-slate-900">
                   Matched Bets ({allMatchedBets.length})
                 </span>
-                <div className="text-gray-600">
+                <div className="text-slate-500">
                   {isMatchedBetsOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                 </div>
               </div>
 
               <button
                 onClick={() => setIsFullBetListOpen(true)}
-                className="bg-[#009866] hover:bg-[#008257] active:scale-95 text-white text-[10px] sm:text-[11px] font-bold px-2.5 py-0.5 rounded shadow-xs transition-all cursor-pointer"
+                className="bg-[#0e7490] hover:bg-[#155e75] active:scale-95 text-white text-[10px] sm:text-[11px] font-bold px-3 py-1 rounded-lg shadow-xs transition-all cursor-pointer"
               >
                 Full Bet List
               </button>
@@ -2660,19 +2708,19 @@ export default function MatchDetailAdminView({
             {isMatchedBetsOpen && (
               <div className="overflow-x-auto">
                 <table className="w-full text-xs text-left border-collapse">
-                  <thead className="bg-white text-gray-900 font-bold border-b border-gray-200 text-[11px] sm:text-xs">
+                  <thead className="bg-white text-slate-600 font-bold border-b border-slate-200 text-[11px] uppercase tracking-wide">
                     <tr>
-                      <th className="px-3 py-1.5 text-left font-bold text-gray-900">Runner</th>
-                      <th className="px-2 py-1.5 text-center font-bold w-16 text-gray-900">Price</th>
-                      <th className="px-3 py-1.5 text-right font-bold w-20 text-gray-900">Size</th>
-                      <th className="px-3 py-1.5 text-left font-bold w-24 text-gray-900">Better</th>
-                      <th className="px-3 py-1.5 text-left font-bold w-24 text-gray-900">Master</th>
+                      <th className="px-3.5 py-2 text-left">Runner</th>
+                      <th className="px-2 py-2 text-center w-16">Price</th>
+                      <th className="px-3 py-2 text-right w-20">Size</th>
+                      <th className="px-3 py-2 text-left w-24">Better</th>
+                      <th className="px-3.5 py-2 text-left w-24">Master</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/60">
+                  <tbody className="divide-y divide-white">
                     {allMatchedBets.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="p-3 text-center text-xs text-gray-400 font-medium">
+                        <td colSpan={5} className="p-4 text-center text-xs text-slate-400 font-medium">
                           No matched bets on this match
                         </td>
                       </tr>
@@ -2690,17 +2738,17 @@ export default function MatchDetailAdminView({
                             key={bet.id || bIdx}
                             className={
                               isBack
-                                ? "bg-[#dcecfd] text-gray-900 border-b border-white/60 hover:bg-[#cfdff2]"
-                                : "bg-[#fbe2e8] text-gray-900 border-b border-white/60 hover:bg-[#f3d4dc]"
+                                ? "bg-[#e9f4fe] text-slate-900 hover:bg-[#d8ecfe]"
+                                : "bg-[#fdf0f3] text-slate-900 hover:bg-[#fce0e7]"
                             }
                           >
-                            <td className="px-3 py-1.5 font-bold text-gray-900 text-xs sm:text-[13px] leading-tight text-left">
+                            <td className="px-3.5 py-2 font-bold text-slate-900 text-xs sm:text-[13px] leading-tight text-left">
                               <div className="flex items-center gap-1.5">
                                 <span>{formatBetRunner(bet)}</span>
                                 {isCompleted && (
                                   <span
-                                    className={`text-[9px] font-black px-1 py-0.2 rounded uppercase ${
-                                      isBetWon ? "bg-emerald-700 text-white" : "bg-red-700 text-white"
+                                    className={`text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase ${
+                                      isBetWon ? "bg-emerald-700 text-white" : "bg-rose-700 text-white"
                                     }`}
                                   >
                                     {isBetWon ? "WON" : "LOST"}
@@ -2708,21 +2756,21 @@ export default function MatchDetailAdminView({
                                 )}
                               </div>
                             </td>
-                            <td className="px-2 py-1.5 text-center font-bold text-gray-900 text-xs sm:text-[13px]">
+                            <td className="px-2 py-2 text-center font-bold text-slate-900 text-xs sm:text-[13px] tabular-nums">
                               <div>{bet.price || bet.odds || "--"}</div>
                               {bet.effectiveOdds && bet.effectiveOdds !== (bet.price || bet.odds) && (
-                                <span className="block text-[10px] text-emerald-700 font-semibold" title={`Effective rate: ${bet.effectiveOdds}`}>
+                                <span className="block text-[10px] text-[#047857] font-semibold" title={`Effective rate: ${bet.effectiveOdds}`}>
                                   (Eff: {bet.effectiveOdds})
                                 </span>
                               )}
                             </td>
-                            <td className="px-3 py-1.5 text-right font-black text-gray-900 text-xs sm:text-[13px]">
+                            <td className="px-3 py-2 text-right font-extrabold text-slate-900 text-xs sm:text-[13px] tabular-nums">
                               {Number(bet.size || bet.stake || 0).toLocaleString("en-IN")}
                             </td>
-                            <td className="px-3 py-1.5 text-left font-bold text-gray-800 text-xs sm:text-[13px] truncate">
+                            <td className="px-3 py-2 text-left font-semibold text-slate-700 text-xs sm:text-[13px] truncate">
                               {bet.better || bet.userId || "--"}
                             </td>
-                            <td className="px-3 py-1.5 text-left font-bold text-gray-800 text-xs sm:text-[13px] truncate">
+                            <td className="px-3.5 py-2 text-left font-semibold text-slate-700 text-xs sm:text-[13px] truncate">
                               {bet.master || "Direct"}
                             </td>
                           </tr>
@@ -2737,47 +2785,47 @@ export default function MatchDetailAdminView({
 
           {/* ══════════ FULL BET LIST MODAL ══════════ */}
           {isFullBetListOpen && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3">
-              <div className="bg-white rounded-md shadow-2xl max-w-4xl w-full max-h-[85vh] flex flex-col overflow-hidden border border-gray-300">
-                <div className="bg-[#1b2a38] text-white px-4 py-3 flex items-center justify-between">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3">
+              <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[85vh] flex flex-col overflow-hidden border border-slate-200 border-t-[3px] border-t-[#0e7490]">
+                <div className="bg-[#0f172a] text-white px-4 py-3 flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <ShieldCheck size={16} className="text-[#00c766]" />
-                    <h2 className="text-sm md:text-base font-black uppercase tracking-wide">
+                    <ShieldCheck size={17} className="text-cyan-400" />
+                    <h2 className="text-sm md:text-base font-extrabold uppercase tracking-wide">
                       Full Matched Bets List ({allMatchedBets.length})
                     </h2>
                   </div>
                   <button
                     onClick={() => setIsFullBetListOpen(false)}
-                    className="text-gray-300 hover:text-white p-1 rounded hover:bg-white/10 cursor-pointer"
+                    className="text-slate-300 hover:text-white p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
                   >
                     <X size={18} />
                   </button>
                 </div>
 
                 {/* Filter Input */}
-                <div className="p-3 bg-gray-50 border-b border-gray-200 flex items-center gap-2">
+                <div className="p-3 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
                   <input
                     type="text"
                     value={filterSearch}
                     onChange={(e) => setFilterSearch(e.target.value)}
                     placeholder="Filter by Runner, Better, Master, or Type..."
-                    className="w-full text-xs bg-white border border-gray-300 rounded px-3 py-1.5 focus:outline-none focus:border-[#00a884]"
+                    className="w-full text-xs bg-white border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-[#0e7490] focus:ring-2 focus:ring-cyan-100"
                   />
                   {filterSearch && (
                     <button
                       onClick={() => setFilterSearch("")}
-                      className="text-xs text-gray-500 hover:text-gray-800 font-bold px-2 cursor-pointer"
+                      className="text-xs text-slate-600 hover:text-slate-900 font-bold px-2 cursor-pointer"
                     >
                       Clear
                     </button>
                   )}
                 </div>
 
-                <div className="overflow-x-auto flex-1 p-2">
+                <div className="overflow-x-auto flex-1 p-2.5">
                   <table className="w-full text-xs text-left border-collapse">
-                    <thead className="bg-[#5d7d9a] text-white font-bold sticky top-0">
+                    <thead className="bg-slate-800 text-white font-bold sticky top-0 text-[11px] uppercase tracking-wide">
                       <tr>
-                        <th className="px-3 py-2">Runner</th>
+                        <th className="px-3 py-2 rounded-tl-lg">Runner</th>
                         <th className="px-2 py-2 text-center w-[85px]">Market</th>
                         <th className="px-2 py-2 text-center w-[60px]">Type</th>
                         <th className="px-2 py-2 text-center w-[65px]">Price</th>
@@ -2786,10 +2834,10 @@ export default function MatchDetailAdminView({
                         <th className="px-3 py-2 text-right w-[95px]">My Stake</th>
                         <th className="px-3 py-2">Better</th>
                         <th className="px-3 py-2">Master</th>
-                        <th className="px-3 py-2 text-right w-[90px]">Time</th>
+                        <th className="px-3 py-2 text-right w-[90px] rounded-tr-lg">Time</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100">
+                    <tbody className="divide-y divide-slate-100">
                       {allMatchedBets
                         .filter((b) => {
                           if (!filterSearch) return true;
@@ -2807,40 +2855,40 @@ export default function MatchDetailAdminView({
                           return (
                             <tr
                               key={bet.id || idx}
-                              className={isBack ? "bg-blue-50/40 hover:bg-blue-50/70" : "bg-red-50/40 hover:bg-red-50/70"}
+                              className={isBack ? "bg-sky-50/50 hover:bg-sky-50" : "bg-rose-50/50 hover:bg-rose-50"}
                             >
-                              <td className="px-3 py-2 font-bold text-gray-800">
+                              <td className="px-3 py-2 font-bold text-slate-900">
                                 {formatBetRunner(bet)}
                               </td>
                               <td className="px-2 py-2 text-center">
-                                <span className="text-[9px] font-black px-1.5 py-0.5 rounded uppercase bg-gray-100 text-gray-700 border border-gray-200">
+                                <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md uppercase bg-slate-100 text-slate-700 border border-slate-200">
                                   {bet.marketType || "Match Odds"}
                                 </span>
                               </td>
                               <td className="px-2 py-2 text-center">
-                                <span className={`text-[9px] font-black px-1.5 py-0.5 rounded uppercase ${isBack ? "bg-blue-100 text-blue-700" : "bg-red-100 text-red-700"}`}>
+                                <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-md uppercase ${isBack ? "bg-sky-100 text-sky-800" : "bg-rose-100 text-rose-800"}`}>
                                   {bet.type}
                                 </span>
                               </td>
-                              <td className="px-2 py-2 text-center font-bold text-gray-800">
+                              <td className="px-2 py-2 text-center font-bold text-slate-800 tabular-nums">
                                 {bet.price || bet.odds}
                               </td>
-                              <td className="px-3 py-2 text-right font-black text-gray-900">
+                              <td className="px-3 py-2 text-right font-extrabold text-slate-900 tabular-nums">
                                 ₹{Number(bet.size || bet.stake || 0).toLocaleString("en-IN")}
                               </td>
-                              <td className="px-2 py-2 text-center font-bold text-gray-600">
+                              <td className="px-2 py-2 text-center font-bold text-slate-600 tabular-nums">
                                 {bet.sharePercent != null ? `${bet.sharePercent}%` : "--"}
                               </td>
-                              <td className="px-3 py-2 text-right font-black text-blue-700">
+                              <td className="px-3 py-2 text-right font-extrabold text-[#0e7490] tabular-nums">
                                 ₹{Number(bet.parentStake != null ? bet.parentStake : (bet.size || 0) * ((bet.sharePercent || 10) / 100)).toLocaleString("en-IN")}
                               </td>
-                              <td className="px-3 py-2 font-bold text-gray-800">
+                              <td className="px-3 py-2 font-bold text-slate-800">
                                 {bet.better || bet.userId}
                               </td>
-                              <td className="px-3 py-2 font-bold text-gray-800">
+                              <td className="px-3 py-2 font-bold text-slate-800">
                                 {bet.master || "Direct"}
                               </td>
-                              <td className="px-3 py-2 text-right text-gray-400 font-mono text-[10px]">
+                              <td className="px-3 py-2 text-right text-slate-400 font-mono text-[10px] tabular-nums">
                                 {bet.createdAt ? new Date(bet.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "--"}
                               </td>
                             </tr>
@@ -2850,10 +2898,10 @@ export default function MatchDetailAdminView({
                   </table>
                 </div>
 
-                <div className="p-3 bg-gray-100 border-t border-gray-200 flex justify-end">
+                <div className="p-3 bg-slate-50 border-t border-slate-200 flex justify-end">
                   <button
                     onClick={() => setIsFullBetListOpen(false)}
-                    className="bg-gray-800 hover:bg-gray-700 text-white text-xs font-bold px-4 py-1.5 rounded cursor-pointer"
+                    className="bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-bold px-4 py-1.5 rounded-lg cursor-pointer"
                   >
                     Close
                   </button>
