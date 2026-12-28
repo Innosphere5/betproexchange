@@ -511,16 +511,16 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
             return {
               ...(prev || {}),
               ...data,
-              backOddsA: socketOddsNewer ? (prev?.backOddsA ?? data.backOddsA) : (data.backOddsA ?? prev?.backOddsA),
-              layOddsA: socketOddsNewer ? (prev?.layOddsA ?? data.layOddsA) : (data.layOddsA ?? prev?.layOddsA),
-              backOddsB: socketOddsNewer ? (prev?.backOddsB ?? data.backOddsB) : (data.backOddsB ?? prev?.backOddsB),
-              layOddsB: socketOddsNewer ? (prev?.layOddsB ?? data.layOddsB) : (data.layOddsB ?? prev?.layOddsB),
-              backOddsDraw: socketOddsNewer ? (prev?.backOddsDraw ?? data.backOddsDraw) : (data.backOddsDraw ?? prev?.backOddsDraw),
-              layOddsDraw: socketOddsNewer ? (prev?.layOddsDraw ?? data.layOddsDraw) : (data.layOddsDraw ?? prev?.layOddsDraw),
-              depthBackA: socketOddsNewer ? (prev?.depthBackA ?? data.depthBackA) : (data.depthBackA ?? prev?.depthBackA),
-              depthLayA: socketOddsNewer ? (prev?.depthLayA ?? data.depthLayA) : (data.depthLayA ?? prev?.depthLayA),
-              depthBackB: socketOddsNewer ? (prev?.depthBackB ?? data.depthBackB) : (data.depthBackB ?? prev?.depthBackB),
-              depthLayB: socketOddsNewer ? (prev?.depthLayB ?? data.depthLayB) : (data.depthLayB ?? prev?.depthLayB),
+              backOddsA: socketOddsNewer ? (prev?.backOddsA !== undefined ? prev.backOddsA : data.backOddsA) : (data.backOddsA !== undefined ? data.backOddsA : prev?.backOddsA),
+              layOddsA: socketOddsNewer ? (prev?.layOddsA !== undefined ? prev.layOddsA : data.layOddsA) : (data.layOddsA !== undefined ? data.layOddsA : prev?.layOddsA),
+              backOddsB: socketOddsNewer ? (prev?.backOddsB !== undefined ? prev.backOddsB : data.backOddsB) : (data.backOddsB !== undefined ? data.backOddsB : prev?.backOddsB),
+              layOddsB: socketOddsNewer ? (prev?.layOddsB !== undefined ? prev.layOddsB : data.layOddsB) : (data.layOddsB !== undefined ? data.layOddsB : prev?.layOddsB),
+              backOddsDraw: socketOddsNewer ? (prev?.backOddsDraw !== undefined ? prev.backOddsDraw : data.backOddsDraw) : (data.backOddsDraw !== undefined ? data.backOddsDraw : prev?.backOddsDraw),
+              layOddsDraw: socketOddsNewer ? (prev?.layOddsDraw !== undefined ? prev.layOddsDraw : data.layOddsDraw) : (data.layOddsDraw !== undefined ? data.layOddsDraw : prev?.layOddsDraw),
+              depthBackA: socketOddsNewer ? (prev?.depthBackA !== undefined ? prev.depthBackA : data.depthBackA) : (data.depthBackA !== undefined ? data.depthBackA : prev?.depthBackA),
+              depthLayA: socketOddsNewer ? (prev?.depthLayA !== undefined ? prev.depthLayA : data.depthLayA) : (data.depthLayA !== undefined ? data.depthLayA : prev?.depthLayA),
+              depthBackB: socketOddsNewer ? (prev?.depthBackB !== undefined ? prev.depthBackB : data.depthBackB) : (data.depthBackB !== undefined ? data.depthBackB : prev?.depthBackB),
+              depthLayB: socketOddsNewer ? (prev?.depthLayB !== undefined ? prev.depthLayB : data.depthLayB) : (data.depthLayB !== undefined ? data.depthLayB : prev?.depthLayB),
               matchOddsDepth: socketOddsNewer ? (prev?.matchOddsDepth ?? data.matchOddsDepth) : (data.matchOddsDepth ?? prev?.matchOddsDepth),
               bookmakerBackA: socketOddsNewer ? prev?.bookmakerBackA : (data.bookmakerBackA ?? null),
               bookmakerLayA: socketOddsNewer ? prev?.bookmakerLayA : (data.bookmakerLayA ?? null),
@@ -708,8 +708,11 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
             lastSocketOddsServerTsRef.current || 0,
             prev?.lastUpdated ? new Date(prev.lastUpdated).getTime() : 0
           );
+          const hasIncomingQuote =
+            data.backOddsA != null || data.layOddsA != null ||
+            data.backOddsB != null || data.layOddsB != null;
           const keepLiveOdds = !isNowCompleted && prev && (
-            data.backOddsA == null ||
+            !hasIncomingQuote ||
             (prevTs > 0 && (incomingTs === 0 || incomingTs < prevTs))
           );
           return {
@@ -838,12 +841,12 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
           layOddsB: runnerB?.lay !== undefined ? runnerB.lay : prev?.layOddsB,
           backOddsDraw: runnerDraw?.back !== undefined ? runnerDraw.back : prev?.backOddsDraw,
           layOddsDraw: runnerDraw?.lay !== undefined ? runnerDraw.lay : prev?.layOddsDraw,
-          depthBackA: runnerA?.depthBack || prev?.depthBackA,
-          depthLayA: runnerA?.depthLay || prev?.depthLayA,
-          depthBackB: runnerB?.depthBack || prev?.depthBackB,
-          depthLayB: runnerB?.depthLay || prev?.depthLayB,
-          depthBackDraw: runnerDraw?.depthBack || prev?.depthBackDraw,
-          depthLayDraw: runnerDraw?.depthLay || prev?.depthLayDraw,
+          depthBackA: runnerA?.depthBack !== undefined ? runnerA.depthBack : prev?.depthBackA,
+          depthLayA: runnerA?.depthLay !== undefined ? runnerA.depthLay : prev?.depthLayA,
+          depthBackB: runnerB?.depthBack !== undefined ? runnerB.depthBack : prev?.depthBackB,
+          depthLayB: runnerB?.depthLay !== undefined ? runnerB.depthLay : prev?.depthLayB,
+          depthBackDraw: runnerDraw?.depthBack !== undefined ? runnerDraw.depthBack : prev?.depthBackDraw,
+          depthLayDraw: runnerDraw?.depthLay !== undefined ? runnerDraw.depthLay : prev?.depthLayDraw,
           matchOddsDepth: data.matchOddsDepth || prev?.matchOddsDepth,
           bookmakerBackA: bmRunners.length > 0 ? (bmRunnerA?.back ?? null) : prev?.bookmakerBackA,
           bookmakerLayA: bmRunners.length > 0 ? (bmRunnerA?.lay ?? null) : prev?.bookmakerLayA,
@@ -981,7 +984,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
   // In-play markets (Fancy-2, Figure, Even-Odd, Others/Tied) strictly show when match is LIVE
   const showLiveMarkets = isLive;
 
-  const showOdds = !isCompleted && (isLive || isToday || (actualMatch && actualMatch.backOddsA));
+  const showOdds = !isCompleted && (isLive || isToday || (actualMatch && (actualMatch.backOddsA || actualMatch.layOddsA || actualMatch.backOddsB || actualMatch.layOddsB)));
 
   const isMatchLive = actualMatch ? (actualMatch.status === 'live' || (actualMatch.startTime && new Date() >= new Date(actualMatch.startTime))) : false;
   const hasOversStarted = Boolean(actualMatch?.score?.overs && parseFloat(String(actualMatch.score.overs)) > 0);
