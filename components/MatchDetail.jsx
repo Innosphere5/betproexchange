@@ -636,7 +636,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     };
 
     const handleBetfairFancyUpdate = (data) => {
-      if (isSameMatch(data.matchId, matchId)) {
+      if (isSameMatch(data.matchId, matchId) && Array.isArray(data.betfairFancyMarkets)) {
         setFetchedMatch(prev => ({
           ...(prev || {}),
           betfairFancyMarkets: data.betfairFancyMarkets
@@ -2218,7 +2218,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
 
       {/* 3.5. BETFAIR FANCY MARKET SECTION — Rendered when available from Oddspapi Betfair live feed or selected via tab */}
       {(activeTab === 'BetFair-Fancy' || (activeTab === 'ALL' && betfairFancyMarkets.length > 0)) && !isCompleted && (() => {
-        const hasOpenBfFancy = betfairFancyMarkets.some(f => f.status === 'OPEN');
+        const hasOpenBfFancy = !effectiveBallChaloo && betfairFancyMarkets.some(f => f.status === 'OPEN');
         return (
           <div className="order-2 flex flex-col px-2 mb-2">
             <div className="bg-white rounded-sm shadow-sm border border-gray-300 overflow-hidden">
@@ -2245,7 +2245,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
               ) : (
                 <div className="divide-y divide-gray-100">
                   {betfairFancyMarkets.map((bf, bfIdx) => {
-                    const isSuspended = bf.status === 'SUSPENDED';
+                    const isSuspended = bf.status === 'SUSPENDED' || effectiveBallChaloo;
                     const backOdds = bf.backOdds || [];
                     const layOdds = bf.layOdds || [];
                     return (
@@ -2278,7 +2278,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                                   className={`${mobileVis} flex-col items-center justify-center py-1.5 active:scale-95 transition-all border-r border-white/40 cursor-pointer ${isMain ? 'bg-[#bbd9f9] sm:bg-[#72bbef] hover:bg-[#5caae4]' : 'bg-[#bbd9f9] hover:bg-[#a5d3f8]'}`}
                                 >
                                   <span className="text-[14px] font-black leading-none text-[#1c3246]">{odd.price}</span>
-                                  <span className="text-[9px] font-bold mt-1 text-gray-600">{odd.volume || '100'}</span>
+                                  {odd.volume && odd.volume !== '0' && <span className="text-[9px] font-bold mt-1 text-gray-600">{odd.volume}</span>}
                                 </button>
                               );
                             })}
@@ -2298,7 +2298,7 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
                                   className={`${mobileVis} flex-col items-center justify-center py-1.5 active:scale-95 transition-all border-r border-white/40 last:border-r-0 cursor-pointer ${isMain ? 'bg-[#f8c9d4] sm:bg-[#f8a9b8] hover:bg-[#f495a8]' : 'bg-[#f8c9d4] hover:bg-[#f9b6c6]'}`}
                                 >
                                   <span className="text-[14px] font-black leading-none text-[#1c3246]">{odd.price}</span>
-                                  <span className="text-[9px] font-bold mt-1 text-gray-600">{odd.volume || '100'}</span>
+                                  {odd.volume && odd.volume !== '0' && <span className="text-[9px] font-bold mt-1 text-gray-600">{odd.volume}</span>}
                                 </button>
                               );
                             })}

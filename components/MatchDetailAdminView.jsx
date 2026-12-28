@@ -2234,7 +2234,7 @@ export default function MatchDetailAdminView({
                                 const mobileVis = isMain ? 'w-16 sm:w-14 flex' : 'hidden sm:flex sm:w-14';
                                 return (
                                   <div key={`adm-bf-b-${slotIdx}`} className={`${mobileVis} flex-col items-center justify-center py-2 border-r border-white ${odd ? (isMain ? 'bg-[#d8ecfe] sm:bg-[#bfe0fd]' : 'bg-[#e9f4fe]') : 'bg-sky-50/50'}`}>
-                                    {odd && <><span className="text-[14px] font-extrabold leading-none text-slate-900 tabular-nums">{odd.price}</span><span className="text-[9px] font-semibold mt-1 text-slate-600 tabular-nums">{odd.volume || '100'}</span></>}
+                                    {odd && <><span className="text-[14px] font-extrabold leading-none text-slate-900 tabular-nums">{odd.price}</span>{odd.volume && odd.volume !== '0' && <span className="text-[9px] font-semibold mt-1 text-slate-600 tabular-nums">{odd.volume}</span>}</>}
                                   </div>
                                 );
                               })}
@@ -2244,7 +2244,7 @@ export default function MatchDetailAdminView({
                                 const mobileVis = isMain ? 'w-16 sm:w-14 flex' : 'hidden sm:flex sm:w-14';
                                 return (
                                   <div key={`adm-bf-l-${slotIdx}`} className={`${mobileVis} flex-col items-center justify-center py-2 border-r border-white last:border-r-0 ${odd ? (isMain ? 'bg-[#fce0e7] sm:bg-[#f9cad7]' : 'bg-[#fdf0f3]') : 'bg-rose-50/50'}`}>
-                                    {odd && <><span className="text-[14px] font-extrabold leading-none text-slate-900 tabular-nums">{odd.price}</span><span className="text-[9px] font-semibold mt-1 text-slate-600 tabular-nums">{odd.volume || '100'}</span></>}
+                                    {odd && <><span className="text-[14px] font-extrabold leading-none text-slate-900 tabular-nums">{odd.price}</span>{odd.volume && odd.volume !== '0' && <span className="text-[9px] font-semibold mt-1 text-slate-600 tabular-nums">{odd.volume}</span>}</>}
                                   </div>
                                 );
                               })}
