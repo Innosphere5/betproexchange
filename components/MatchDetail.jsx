@@ -6,6 +6,7 @@ import { formatTossBannerText } from "../lib/tossFormat";
 import { isTestMatchFormat, getDefaultTiedMatchMarket, deriveComplementaryBookmakerOdds } from "../lib/matchFormat";
 import { isScoreOlder } from "../lib/scoreSync";
 import { isMatchInInningsBreak, isMatchTrulyCompleted } from "../lib/inningsBreak";
+import { resolveMatchHeaderStatus, HEADER_STATUS_TEXT_CLASSES } from "../lib/headerStatus";
 import {
   CALLOUT_TONE_CLASSES,
   BALL_CHALOO_CALLOUT,
@@ -662,6 +663,11 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
             bookmakerMarketStatus: explicitlyReopened && prev?.bookmakerMarketStatus === 'CLOSED' ? 'OPEN' : prev?.bookmakerMarketStatus,
             tossWinner: data.tossWinner ?? prev?.tossWinner,
             tossDecision: data.tossDecision ?? prev?.tossDecision,
+            tossMarketStatus: (data.tossMarketStatus === 'CLOSED' || data.tossWinner || data.tossDecision) ? 'CLOSED' : prev?.tossMarketStatus,
+            tossSettled: (data.tossSettled || data.tossWinner || data.tossMarketStatus === 'CLOSED') ? true : prev?.tossSettled,
+            ...(data.tossWinner || data.tossDecision || data.tossMarketStatus === 'CLOSED'
+              ? { tossBackA: null, tossLayA: null, tossBackB: null, tossLayB: null }
+              : {}),
             score: {
               ...(prev?.score || {}),
               teamA_runs: data.teamA_runs ?? prev?.score?.teamA_runs,
@@ -1456,9 +1462,9 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
     });
   }
 
-  // Real cricket logic: if match is live, completed, or toss settled, Toss is closed
-  const isUpcomingFutureMatch = actualMatch?.status === 'upcoming' && actualMatch?.startTime && new Date(actualMatch.startTime) > new Date() && !actualMatch?.tossWinner;
-  const isTossClosed = !isUpcomingFutureMatch && (isCompleted || isMatchLive || actualMatch.tossMarketStatus === 'CLOSED' || Boolean(actualMatch.tossWinner));
+  // Real cricket logic: if match is live, completed, or toss decided/closed, Toss is closed immediately
+  const isUpcomingFutureMatch = actualMatch?.status === 'upcoming' && actualMatch?.startTime && new Date(actualMatch.startTime) > new Date() && !actualMatch?.tossWinner && !actualMatch?.tossDecision && actualMatch?.tossMarketStatus !== 'CLOSED';
+  const isTossClosed = !isUpcomingFutureMatch && (isCompleted || isMatchLive || actualMatch.tossMarketStatus === 'CLOSED' || Boolean(actualMatch.tossWinner) || Boolean(actualMatch.tossDecision));
 
   const tossRunners = [
     {
@@ -1645,10 +1651,33 @@ export default function MatchDetail({ matchId, onSelectOutcome }) {
             </label>
           </div>
 
-          <div className="flex flex-col items-end pt-1">
-            <span className="text-[#00c766] font-black text-2xl tracking-tighter uppercase">
-              {isCompleted ? 'CLOSED' : 'OPEN'}
-            </span>
+          <div className="flex flex-col items-end justify-start pt-1 max-w-[52%] sm:max-w-[55%] text-right shrink-0">
+            {(() => {
+              const headerStatus = resolveMatchHeaderStatus({
+                match: actualMatch,
+                isCompleted,
+                isInningsBreak,
+                isLive,
+                isMatchStarted,
+                displayedCallout,
+                effectiveBallChaloo,
+              });
+              const toneClass = HEADER_STATUS_TEXT_CLASSES[headerStatus.tone] || "text-[#00c766]";
+              const sizeClass =
+                headerStatus.kind === "toss"
+                  ? "text-xs sm:text-sm md:text-base tracking-wide leading-tight"
+                  : headerStatus.kind === "innings_break"
+                    ? "text-base sm:text-xl tracking-tight leading-none"
+                    : "text-xl sm:text-2xl tracking-tighter leading-none";
+              return (
+                <span
+                  data-testid="match-header-status"
+                  className={`${toneClass} font-black ${sizeClass} uppercase transition-all duration-150 ${headerStatus.pulse || (ballPulse && headerStatus.kind === 'ball_event') ? 'animate-pulse scale-105' : ''}`}
+                >
+                  {headerStatus.label}
+                </span>
+              );
+            })()}
           </div>
         </div>
 

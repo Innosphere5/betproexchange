@@ -14,6 +14,7 @@ export default function FinalSheet({ data, onAccountClick, reportFilters }) {
   const [sortConfig, setSortConfig] = useState({ key: "username", direction: "ascending" });
 
   // ── Drill-Down State ──
+  const [drillLoading, setDrillLoading] = useState(false);
   const [selectedBettor, setSelectedBettor] = useState(null);
   const [sportwiseData, setSportwiseData] = useState([]);
   const [selectedSport, setSelectedSport] = useState(null);
@@ -779,7 +780,7 @@ export default function FinalSheet({ data, onAccountClick, reportFilters }) {
           <div className="flex items-center gap-1.5 ml-auto">
             <div className="w-2.5 h-2.5 rounded-full bg-orange-400"></div>
             <span className="text-gray-500">
-              Platform Fee: <span className="font-bold text-orange-500">{data?.masterInfo?.platformFeeRate ? `${(data.masterInfo.platformFeeRate * 100).toFixed(0)}%` : '2%'}</span>
+              Platform Fee: <span className="font-bold text-orange-500">{data?.masterInfo?.platformFeeRate !== undefined && data?.masterInfo?.platformFeeRate !== null ? `${Number((data.masterInfo.platformFeeRate * 100).toFixed(2))}%` : '1.5%'}</span>
             </span>
           </div>
         </div>

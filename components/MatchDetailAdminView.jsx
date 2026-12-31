@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { isMatchInInningsBreak, isMatchTrulyCompleted, getInningsPhaseLabel } from "../lib/inningsBreak";
+import { resolveMatchHeaderStatus } from "@/lib/headerStatus";
 import {
   Menu,
   ArrowLeft,
@@ -456,6 +457,11 @@ export default function MatchDetailAdminView({
           status: data.status || prev?.status || 'live',
           tossWinner: data.tossWinner ?? prev?.tossWinner,
           tossDecision: data.tossDecision ?? prev?.tossDecision,
+          tossMarketStatus: (data.tossMarketStatus === 'CLOSED' || data.tossWinner || data.tossDecision) ? 'CLOSED' : prev?.tossMarketStatus,
+          tossSettled: (data.tossSettled || data.tossWinner || data.tossMarketStatus === 'CLOSED') ? true : prev?.tossSettled,
+          ...(data.tossWinner || data.tossDecision || data.tossMarketStatus === 'CLOSED'
+            ? { tossBackA: null, tossLayA: null, tossBackB: null, tossLayB: null }
+            : {}),
           score: {
             ...(prev?.score || {}),
             teamA_runs: data.teamA_runs ?? prev?.score?.teamA_runs,
@@ -1167,10 +1173,10 @@ export default function MatchDetailAdminView({
   const displayedAdminCallout = effectiveAdminBallChaloo ? BALL_CHALOO_CALLOUT : adminBallCallout;
   const isBookmakerSuspended = matchData?.bookmakerMarketStatus === "SUSPENDED" || effectiveAdminBallChaloo || adminBmInvalid || (!hasServerBm && adminFallbackBm.bmStatus === "SUSPENDED");
 
-  // Real cricket logic: if match is live, completed, or toss settled, Toss is closed
-  const isUpcomingFutureMatch = matchData?.status === 'upcoming' && matchData?.startTime && new Date(matchData.startTime) > new Date() && !matchData?.tossWinner;
+  // Real cricket logic: if match is live, completed, or toss decided/closed, Toss is closed immediately
+  const isUpcomingFutureMatch = matchData?.status === 'upcoming' && matchData?.startTime && new Date(matchData.startTime) > new Date() && !matchData?.tossWinner && !matchData?.tossDecision && matchData?.tossMarketStatus !== 'CLOSED';
   const isMatchLive = isLive || matchData?.status === 'live' || (matchData?.startTime && new Date() >= new Date(matchData.startTime));
-  const isTossClosed = !isUpcomingFutureMatch && (isCompleted || isMatchLive || matchData?.tossMarketStatus === 'CLOSED' || Boolean(matchData?.tossWinner));
+  const isTossClosed = !isUpcomingFutureMatch && (isCompleted || isMatchLive || matchData?.tossMarketStatus === 'CLOSED' || Boolean(matchData?.tossWinner) || Boolean(matchData?.tossDecision));
   const isTossSuspended = matchData?.tossMarketStatus === "SUSPENDED";
 
   // Toss Settled Check: true if winner declared, tossSettled flag true, or match in-play and toss closed
@@ -1446,10 +1452,43 @@ export default function MatchDetailAdminView({
               </div>
             )}
           </div>
-          <div className="flex flex-col items-end shrink-0">
-            <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full ${isLive ? 'bg-[#0e7490] text-white animate-pulse' : isCompleted ? 'bg-slate-600 text-white' : 'bg-indigo-600 text-white'}`}>
-              {isCompleted ? "COMPLETED" : isLive ? "IN PLAY" : "UPCOMING"}
-            </span>
+          <div className="flex flex-col items-end shrink-0 max-w-[52%] sm:max-w-[55%] text-right">
+            {(() => {
+              const adminHeaderStatus = resolveMatchHeaderStatus({
+                match: matchData,
+                isCompleted,
+                isInningsBreak,
+                isLive,
+                isMatchStarted: Boolean(isLive || isCompleted || isMatchLive || (parseFloat(String(scoreData?.displayOvers || '0')) > 0)),
+                displayedCallout: displayedAdminCallout,
+                effectiveBallChaloo: effectiveAdminBallChaloo,
+              });
+              const pillBg =
+                adminHeaderStatus.kind === "closed"
+                  ? "bg-slate-600 text-white"
+                  : adminHeaderStatus.kind === "innings_break"
+                    ? "bg-emerald-600 text-white animate-pulse"
+                    : adminHeaderStatus.kind === "ball_chaloo"
+                      ? "bg-[#00a86b] text-white animate-pulse"
+                      : adminHeaderStatus.kind === "ball_event"
+                        ? adminHeaderStatus.tone === "red"
+                          ? "bg-rose-600 text-white"
+                          : adminHeaderStatus.tone === "gold" || adminHeaderStatus.tone === "amber"
+                            ? "bg-amber-500 text-slate-950"
+                            : adminHeaderStatus.tone === "purple"
+                              ? "bg-purple-600 text-white"
+                              : "bg-[#0e7490] text-white"
+                        : adminHeaderStatus.kind === "toss"
+                          ? "bg-emerald-700 text-white"
+                          : isLive
+                            ? "bg-[#0e7490] text-white animate-pulse"
+                            : "bg-indigo-600 text-white";
+              return (
+                <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full leading-tight ${pillBg}`}>
+                  {adminHeaderStatus.label}
+                </span>
+              );
+            })()}
           </div>
         </div>
 
